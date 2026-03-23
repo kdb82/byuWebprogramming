@@ -8,7 +8,7 @@ const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 
 const authCookieName = "token";
-const authCookieMaxAgeMs = 1000 * 60 * 60 * 24 * 30;
+const authCookieMaxAgeMs = 1000 * 60 * 60 * 24 * 2;
 
 app.use(express.json());
 app.use(cookieParser());
