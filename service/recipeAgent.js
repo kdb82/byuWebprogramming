@@ -12,14 +12,23 @@ const SITE_URL = 'https://startup.pantrypal.click';
 const MAX_TOOL_ROUNDS = 6;
 
 function buildApiTools(tools) {
-  return tools.map((tool) => ({
-    type: 'function',
-    function: {
-      name: tool.function.name,
-      description: tool.function.description || '',
-      parameters: zodToJsonSchema(tool.function.inputSchema, { target: 'openApi3' })
-    }
-  }));
+  return tools
+    .map((tool) => {
+      const name = tool?.name || tool?.function?.name;
+      const description = tool?.description || tool?.function?.description || '';
+      const inputSchema = tool?.inputSchema || tool?.function?.inputSchema;
+      if (!name || !inputSchema) return null;
+
+      return {
+        type: 'function',
+        function: {
+          name,
+          description,
+          parameters: zodToJsonSchema(inputSchema, { target: 'openApi3' })
+        }
+      };
+    })
+    .filter(Boolean);
 }
 
 function safeParseJSON(value, fallback) {
@@ -33,7 +42,8 @@ function safeParseJSON(value, fallback) {
 /**
  * Creates a recipe assistant agent
  * @param {Object} config - Configuration options
- * @param {string} config.apiKey - OpenRouter API key
+ * @param {string} [config.apiKey] - OpenRouter API key
+ * @param {string} [config.proxyUrl] - Backend proxy URL for AI requests
  * @param {string} [config.model='openrouter/auto'] - Model to use
  * @param {Array} [config.tools=[]] - Tools the AI can use
  * @returns {Object} Agent instance with methods to interact with AI
@@ -41,6 +51,7 @@ function safeParseJSON(value, fallback) {
 export function createRecipeAgent(config) {
   const {
     apiKey,
+    proxyUrl,
     model = 'openrouter/auto',
     tools = []
   } = config;
@@ -227,13 +238,25 @@ Remember, your main goal is to help users find recipes they can make and assist 
       onThinking();
 
       const apiTools = tools.length > 0 ? buildApiTools(tools) : undefined;
-      const toolMap = new Map(tools.map(t => [t.function.name, t.function.execute]));
+      const toolMap = new Map(
+        tools
+          .map((t) => {
+            const name = t?.name || t?.function?.name;
+            const execute = t?.execute || t?.function?.execute;
+            return name && typeof execute === 'function' ? [name, execute] : null;
+          })
+          .filter(Boolean)
+      );
+
+      const requestUrl = proxyUrl || OPENROUTER_URL;
+      if (!proxyUrl && !apiKey) {
+        throw new Error('AI agent misconfigured: missing proxyUrl and apiKey');
+      }
 
       const headers = {
-        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': SITE_URL,
-        'X-Title': SITE_NAME
+        ...(proxyUrl ? {} : { Authorization: `Bearer ${apiKey}` }),
+        ...(proxyUrl ? {} : { 'HTTP-Referer': SITE_URL, 'X-Title': SITE_NAME })
       };
 
       let fullText = null;
@@ -246,10 +269,11 @@ Remember, your main goal is to help users find recipes they can make and assist 
           ...(apiTools ? { tools: apiTools } : {})
         };
 
-        const response = await fetch(OPENROUTER_URL, {
+        const response = await fetch(requestUrl, {
           method: 'POST',
           headers,
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          credentials: proxyUrl ? 'include' : undefined
         });
 
         if (!response.ok) {

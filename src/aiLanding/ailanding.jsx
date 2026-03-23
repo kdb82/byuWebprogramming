@@ -19,14 +19,9 @@ const chatStateCache = {
 
 function getOrCreateAgent() {
     if (!agentInstance) {
-        const apiKey = import.meta.env.VITE_OPENROUTER_API_KEY;
-        console.log('API Key exists:', !!apiKey, 'Length:', apiKey?.length);
-        if (!apiKey) {
-            console.error('VITE_OPENROUTER_API_KEY is not defined!');
-        }
         agentInstance = createRecipeAgent({
-            apiKey,
             model: "openrouter/auto",
+            proxyUrl: "/api/ai/chat",
             tools: [
                 getActualPantryTool,
                 addIngredientToPantryTool,

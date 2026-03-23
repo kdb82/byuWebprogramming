@@ -1,8 +1,6 @@
 import { tool } from "@openrouter/sdk";
 import { z } from "zod";
 import { apiRequest } from "../src/apiRequest";
-
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_CATEGORIES = [
   "protein",
   "vegetables",
@@ -393,19 +391,8 @@ export const searchRecipesTool = tool({
     }\n\nReturn ONLY a valid JSON object (no markdown, no code blocks) with this exact structure:\n{\n  "recipes": [\n    {\n      "id": "unique_lowercase_id",\n      "name": "Recipe Name",\n      "timeMinutes": 30,\n      "servings": 2,\n      "ingredients": ["ingredient1", "ingredient2", "etc"],\n      "steps": ["step 1", "step 2", "step 3"],\n      "cuisine": "cuisine type",\n      "difficulty": "easy/medium/hard"\n    }\n  ]\n}\n\nIMPORTANT: Return ONLY the JSON object, no other text.`;
 
     try {
-      const apiKey = import.meta.env.VITE_OPENROUTER_API_KEY;
-      if (!apiKey) {
-        throw new Error("API key not configured");
-      }
-
-      const response = await fetch(OPENROUTER_URL, {
+      const data = await apiRequest("/api/ai/chat", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://startup.pantrypal.click",
-          "X-Title": "PantryPal",
-        },
         body: JSON.stringify({
           model: "openrouter/auto",
           messages: [
@@ -420,12 +407,6 @@ export const searchRecipesTool = tool({
           max_tokens: 2000,
         }),
       });
-
-      if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
-      }
-
-      const data = await response.json();
       const aiResponse = data.choices?.[0]?.message?.content;
       if (!aiResponse) {
         throw new Error("No response from AI");

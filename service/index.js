@@ -411,6 +411,32 @@ app.get("/api/friends/recipes", requireAuth, (req, res) => {
 	res.send({ items: friendRecipes });
 });
 
+app.post("/api/ai/chat", requireAuth, async (req, res) => {
+	const apiKey = process.env.OPENROUTER_API_KEY;
+	if (!apiKey) {
+		return res.status(500).send({ message: "OpenRouter API key not configured" });
+	}
+
+	try {
+		const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${apiKey}`,
+				"Content-Type": "application/json",
+				"HTTP-Referer": "https://startup.pantrypal.click",
+				"X-Title": "PantryPal",
+			},
+			body: JSON.stringify(req.body || {}),
+		});
+
+		const text = await response.text();
+		res.status(response.status).type("application/json").send(text);
+	} catch (error) {
+		console.error("Error in /api/ai/chat:", error);
+		res.status(500).send({ message: "AI request failed" });
+	}
+});
+
 // SPA fallback for client-side routes (e.g. /recipes, /pantry)
 app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
 	return res.sendFile(path.join(__dirname, "public", "index.html"));
