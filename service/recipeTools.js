@@ -10,6 +10,8 @@ const DEFAULT_CATEGORIES = [
   "staples",
   "other",
 ];
+const PRIMARY_RECIPE_MODEL = "google/gemini-2.5-flash-lite";
+const RECIPE_FALLBACK_MODELS = ["openrouter/auto", "openai/gpt-5-nano"];
 const lastSearchResults = new Map();
 const MAX_SEARCH_CACHE = 25;
 
@@ -391,35 +393,56 @@ export const searchRecipesTool = tool({
     }\n\nReturn ONLY a valid JSON object (no markdown, no code blocks) with this exact structure:\n{\n  "recipes": [\n    {\n      "id": "unique_lowercase_id",\n      "name": "Recipe Name",\n      "timeMinutes": 30,\n      "servings": 2,\n      "ingredients": ["ingredient1", "ingredient2", "etc"],\n      "steps": ["step 1", "step 2", "step 3"],\n      "cuisine": "cuisine type",\n      "difficulty": "easy/medium/hard"\n    }\n  ]\n}\n\nIMPORTANT: Return ONLY the JSON object, no other text.`;
 
     try {
-      const data = await apiRequest("/api/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          model: "openrouter/auto",
-          messages: [
-            {
-              role: "system",
-              content:
-                "You are a helpful recipe generator. You always return valid JSON objects without markdown formatting.",
-            },
-            { role: "user", content: prompt },
-          ],
-          temperature: 0.8,
-          max_tokens: 2000,
-        }),
-      });
-      const aiResponse = data.choices?.[0]?.message?.content;
-      if (!aiResponse) {
-        throw new Error("No response from AI");
+      let parsedRecipes = null;
+      let modelError = null;
+      const modelCandidates = [PRIMARY_RECIPE_MODEL, ...RECIPE_FALLBACK_MODELS];
+
+      for (const selectedModel of modelCandidates) {
+        try {
+          const data = await apiRequest("/api/ai/chat", {
+            method: "POST",
+            body: JSON.stringify({
+              model: selectedModel,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are a helpful recipe generator. You always return valid JSON objects without markdown formatting.",
+                },
+                { role: "user", content: prompt },
+              ],
+              temperature: 0.8,
+              max_tokens: 2000,
+            }),
+          });
+
+          const aiResponse = data.choices?.[0]?.message?.content;
+          if (!aiResponse) {
+            throw new Error("No response from AI");
+          }
+
+          let cleanedResponse = aiResponse.trim();
+          if (cleanedResponse.startsWith("```")) {
+            cleanedResponse = cleanedResponse
+              .replace(/```json?\n?/g, "")
+              .replace(/```\n?$/g, "");
+          }
+
+          parsedRecipes = JSON.parse(cleanedResponse);
+          if (!parsedRecipes || !Array.isArray(parsedRecipes.recipes)) {
+            throw new Error("Invalid recipes payload");
+          }
+
+          break;
+        } catch (error) {
+          modelError = error;
+        }
       }
 
-      let cleanedResponse = aiResponse.trim();
-      if (cleanedResponse.startsWith("```")) {
-        cleanedResponse = cleanedResponse
-          .replace(/```json?\n?/g, "")
-          .replace(/```\n?$/g, "");
+      if (!parsedRecipes || !Array.isArray(parsedRecipes.recipes)) {
+        throw modelError || new Error("No valid recipe response from configured models");
       }
 
-      const parsedRecipes = JSON.parse(cleanedResponse);
       const processedRecipes = parsedRecipes.recipes.map((recipe, index) => {
         const recipeId = recipe.id || `generated_${Date.now()}_${index}`;
         const processedRecipe = {

@@ -20,7 +20,8 @@ const chatStateCache = {
 function getOrCreateAgent() {
     if (!agentInstance) {
         agentInstance = createRecipeAgent({
-            model: "openrouter/auto",
+            model: "google/gemini-2.5-flash-lite",
+            fallbackModels: ["openrouter/auto", "openai/gpt-5-nano"],
             proxyUrl: "/api/ai/chat",
             tools: [
                 getActualPantryTool,

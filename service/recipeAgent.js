@@ -10,6 +10,8 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const SITE_NAME = 'PantryPal';
 const SITE_URL = 'https://startup.pantrypal.click';
 const MAX_TOOL_ROUNDS = 6;
+const DEFAULT_PRIMARY_MODEL = 'google/gemini-2.5-flash-lite';
+const DEFAULT_FALLBACK_MODELS = ['openrouter/auto', 'openai/gpt-5-nano'];
 
 function buildApiTools(tools) {
   return tools
@@ -39,12 +41,26 @@ function safeParseJSON(value, fallback) {
   }
 }
 
+function isHardPrompt(text) {
+  const value = String(text || '');
+  if (value.length >= 180) return true;
+  return /(calendar|week|meal\s*plan|shopping\s*list|diet|macros|save|remove|add|pantry|multiple|compare|constraints?|preferences?)/i.test(value);
+}
+
+function isLowQualityResponse(text) {
+  const value = String(text || '').trim();
+  if (!value) return true;
+  if (value.length < 120) return true;
+  return /(i can help with recipes|what ingredients do you have|could you share your ingredients|please provide ingredients)/i.test(value);
+}
+
 /**
  * Creates a recipe assistant agent
  * @param {Object} config - Configuration options
  * @param {string} [config.apiKey] - OpenRouter API key
  * @param {string} [config.proxyUrl] - Backend proxy URL for AI requests
- * @param {string} [config.model='openrouter/auto'] - Model to use
+ * @param {string} [config.model='google/gemini-2.5-flash-lite'] - Primary model to use
+ * @param {Array<string>} [config.fallbackModels=['openrouter/auto','openai/gpt-5-nano']] - Fallback models for harder prompts when output quality dips
  * @param {Array} [config.tools=[]] - Tools the AI can use
  * @returns {Object} Agent instance with methods to interact with AI
  */
@@ -52,7 +68,8 @@ export function createRecipeAgent(config) {
   const {
     apiKey,
     proxyUrl,
-    model = 'openrouter/auto',
+    model = DEFAULT_PRIMARY_MODEL,
+    fallbackModels = DEFAULT_FALLBACK_MODELS,
     tools = []
   } = config;
 
@@ -259,76 +276,108 @@ Remember, your main goal is to help users find recipes they can make and assist 
         ...(proxyUrl ? {} : { 'HTTP-Referer': SITE_URL, 'X-Title': SITE_NAME })
       };
 
-      let fullText = null;
+      const runConversation = async (selectedModel) => {
+        let fullText = '';
+        let usedTools = false;
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-        const payload = {
-          model,
-          messages: [{ role: 'system', content: instructions }, ...messages],
-          stream: false,
-          ...(apiTools ? { tools: apiTools } : {})
-        };
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+          const payload = {
+            model: selectedModel,
+            messages: [{ role: 'system', content: instructions }, ...messages],
+            stream: false,
+            ...(apiTools ? { tools: apiTools } : {})
+          };
 
-        const response = await fetch(requestUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(payload),
-          credentials: proxyUrl ? 'include' : undefined
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`OpenRouter HTTP ${response.status}: ${errorText}`);
-        }
-
-        const data = await response.json();
-        const message = data?.choices?.[0]?.message;
-
-        if (!message) {
-          throw new Error('OpenRouter returned no message');
-        }
-
-        // Capture whatever content the model returned, even if empty
-        fullText = message.content || '';
-
-        const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
-        if (toolCalls.length > 0) {
-          messages.push({
-            role: 'assistant',
-            content: message.content || '',
-            tool_calls: message.tool_calls
+          const response = await fetch(requestUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+            credentials: proxyUrl ? 'include' : undefined
           });
 
-          for (const toolCall of message.tool_calls) {
-            const toolName = toolCall.function?.name;
-            if (!toolName) {
-              throw new Error('Tool call missing name');
-            }
-            const args = toolCall.function?.arguments
-              ? safeParseJSON(toolCall.function.arguments, {})
-              : {};
-            onToolCall(toolName, args);
-
-            const execute = toolMap.get(toolName);
-            if (!execute) {
-              throw new Error(`Tool not found: ${toolName}`);
-            }
-
-            const result = await execute(args);
-            messages.push({
-              role: 'tool',
-              tool_call_id: toolCall.id,
-              content: JSON.stringify(result ?? null)
-            });
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`OpenRouter HTTP ${response.status}: ${errorText}`);
           }
 
-          // Loop again to let the model incorporate tool outputs.
-          continue;
+          const data = await response.json();
+          const message = data?.choices?.[0]?.message;
+
+          if (!message) {
+            throw new Error('OpenRouter returned no message');
+          }
+
+          fullText = message.content || '';
+
+          const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+          if (toolCalls.length > 0) {
+            usedTools = true;
+            messages.push({
+              role: 'assistant',
+              content: message.content || '',
+              tool_calls: message.tool_calls
+            });
+
+            for (const toolCall of message.tool_calls) {
+              const toolName = toolCall.function?.name;
+              if (!toolName) {
+                throw new Error('Tool call missing name');
+              }
+              const args = toolCall.function?.arguments
+                ? safeParseJSON(toolCall.function.arguments, {})
+                : {};
+              onToolCall(toolName, args);
+
+              const execute = toolMap.get(toolName);
+              if (!execute) {
+                throw new Error(`Tool not found: ${toolName}`);
+              }
+
+              const result = await execute(args);
+              messages.push({
+                role: 'tool',
+                tool_call_id: toolCall.id,
+                content: JSON.stringify(result ?? null)
+              });
+            }
+
+            continue;
+          }
+
+          messages.push({ role: 'assistant', content: fullText });
+          break;
         }
 
-        // No more tool calls, we have the final response
-        messages.push({ role: 'assistant', content: fullText });
-        break;
+        return { fullText, usedTools };
+      };
+
+      const hardPrompt = isHardPrompt(userMessage);
+      const modelCandidates = [model];
+      if (hardPrompt && Array.isArray(fallbackModels)) {
+        for (const candidate of fallbackModels) {
+          if (candidate && !modelCandidates.includes(candidate)) {
+            modelCandidates.push(candidate);
+          }
+        }
+      }
+
+      let fullText = '';
+      for (let i = 0; i < modelCandidates.length; i += 1) {
+        const checkpoint = messages.length;
+        const result = await runConversation(modelCandidates[i]);
+        fullText = result.fullText;
+
+        const shouldRetryForQuality =
+          hardPrompt &&
+          i < modelCandidates.length - 1 &&
+          !result.usedTools &&
+          isLowQualityResponse(result.fullText);
+
+        if (!shouldRetryForQuality) {
+          break;
+        }
+
+        messages.splice(checkpoint);
       }
 
       if (fullText) {
