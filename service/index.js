@@ -357,6 +357,24 @@ app.put("/api/recipes/:id/sharing", requireAuth, async (req, res) => {
 		return res.status(404).send({ message: "Recipe not found" });
 	}
 
+	if (sharedWith.length) {
+		const friendships = await db.collection("friendships").find({
+			status: "accepted",
+			$or: [
+				{ userId: req.user.id, friendId: { $in: sharedWith } },
+				{ friendId: req.user.id, userId: { $in: sharedWith } },
+			],
+		}).toArray();
+
+		const acceptedFriendIds = new Set(
+			friendships.map((f) => (f.userId === req.user.id ? f.friendId : f.userId))
+		);
+		const hasInvalidId = sharedWith.some((friendId) => !acceptedFriendIds.has(friendId));
+		if (hasInvalidId) {
+			return res.status(400).send({ message: "sharedWith can only include accepted friends" });
+		}
+	}
+
 	await db.collection("recipes").updateOne(
 		{ userId: req.user.id, recipeId: String(id) },
 		{ $set: { sharedWith } }
