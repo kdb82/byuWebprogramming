@@ -365,6 +365,69 @@ app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	res.send({ comments });
 });
 
+/* -----------Friend Management endpoints --------------*/
+
+app.get("/api/friends", requireAuth, async (req, res) => {
+	const db = await getDb();
+	const friendships = await db
+		.collection("friendships")
+		.find({
+			$or: [
+				{ userId: req.user.id, status: "accepted" },
+				{ friendId: req.user.id, status: "accepted" }
+			]
+		})
+		.toArray();
+
+	const friendIds = friendships.map(f => f.userId === req.user.id ? f.friendId : f.userId);
+	const friends = await db
+		.collection("users")
+		.find({ id: { $in: friendIds } })
+		.project({ _id: 0, passwordHash: 0 })
+		.toArray();
+
+	res.send({ friends });
+});
+
+app.post("/api/friends/request", requireAuth, async (req, res) => {
+	const { username } = req.body;
+
+	if (!username) {
+		return res.status(400).send({ message: "Username is required" });
+	}
+
+	const db = await getDb();
+	const targetUser = await db.collection("users").findOne({ username });
+
+	if (!targetUser) {
+		return res.status(404).send({ message: "User not found" });
+	}
+
+	if (targetUser.id === req.user.id) {
+		return res.status(400).send({ message: "Cannot add yourself as a friend" });
+	}
+
+	const existing = await db.collection("friendships").findOne({
+		$or: [
+			{ userId: req.user.id, friendId: targetUser.id },
+			{ userId: targetUser.id, friendId: req.user.id }
+		]
+	});
+
+	if (existing) {
+		return res.status(400).send({ message: "Friend request already exists" });
+	}
+
+	await db.collection("friendships").insertOne({
+		userId: req.user.id,
+		friendId: targetUser.id,
+		status: "pending",
+		createdAt: new Date().toISOString()
+	});
+
+	res.status(201).send({ message: "Friend request sent" });
+});
+
 app.get("/api/shopping-list", requireAuth, async (req, res) => {
 	const db = await getDb();
 	const doc = await db
