@@ -30,8 +30,10 @@ function AppContent() {
 								<>
 									<li><NavLink to="/pantry">Pantry</NavLink></li>
 									<li><NavLink to="/recipes">Recipes</NavLink></li>
+									<li><NavLink to="/recipes/friends">Friends</NavLink></li>
 									<li><NavLink to="/ai-assistant">AI Assistant</NavLink></li>
 									<li><NavLink to="/calendar">Planner</NavLink></li>
+									<li><NavLink to="/settings">Settings</NavLink></li>
 									<li className="user-info"><em>Welcome, {currentUser.username}!</em></li>
 									<li><button onClick={handleLogout} className="logout-button">Logout</button></li>
 								</>
@@ -54,6 +56,7 @@ function AppContent() {
 				<Route path="/pantry" element={<ProtectedRoute><Pantry /></ProtectedRoute>} />
 				<Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
 				<Route path="/ai-assistant" element={<ProtectedRoute><AILanding /></ProtectedRoute>} />
+				<Route path="/settings" element={<ProtectedRoute><div className="container"><h2>Settings</h2><p>Settings UI coming next.</p></div></ProtectedRoute>} />
 			</Routes>
 
 			<footer className="app-footer">

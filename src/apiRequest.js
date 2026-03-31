@@ -18,3 +18,18 @@ export async function apiRequest(url, options = {}) {
 
   return data;
 }
+
+export function getUserSettings() {
+  return apiRequest("/api/user/settings");
+}
+
+export function updateUserSettings(payload) {
+  return apiRequest("/api/user/settings", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getPendingFriendRequests() {
+  return apiRequest("/api/friends/requests");
+}
