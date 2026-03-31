@@ -268,6 +268,8 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 		ingredients: Array.isArray(recipeIngredients) ? recipeIngredients : [],
 		steps: Array.isArray(recipeSteps) ? recipeSteps : [],
 		savedAt: new Date().toISOString(),
+		sharedWith: [],
+		isAutoShared: false,
 	};
 
 	const db = await getDb();
@@ -293,6 +295,29 @@ app.delete("/api/recipes/:id", requireAuth, async (req, res) => {
 	}
 
 	res.send({ message: "Recipe deleted" });
+});
+
+app.put("/api/recipes/:id/sharing", requireAuth, async (req, res) => {
+	const { id } = req.params;
+	const { sharedWith } = req.body;
+
+	if (!Array.isArray(sharedWith)) {
+		return res.status(400).send({ message: "sharedWith must be an array of user IDs" });
+	}
+
+	const db = await getDb();
+	const recipe = await db.collection("recipes").findOne({ userId: req.user.id, recipeId: String(id) });
+
+	if (!recipe) {
+		return res.status(404).send({ message: "Recipe not found" });
+	}
+
+	await db.collection("recipes").updateOne(
+		{ userId: req.user.id, recipeId: String(id) },
+		{ $set: { sharedWith } }
+	);
+
+	res.send({ message: "Recipe sharing updated" });
 });
 
 /* -----------Friend Recipes & Comments endpoints --------------*/
