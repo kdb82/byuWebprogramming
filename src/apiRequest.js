@@ -63,3 +63,14 @@ export function updateRecipeSharing(recipeId, sharedWith) {
     body: JSON.stringify({ sharedWith }),
   });
 }
+
+export function getRecipeComments(recipeId) {
+  return apiRequest(`/api/recipes/${recipeId}/comments`);
+}
+
+export function postRecipeComment(recipeId, payload) {
+  return apiRequest(`/api/recipes/${recipeId}/comments`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

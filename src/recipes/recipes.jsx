@@ -8,6 +8,8 @@ import {
     apiRequest,
     getFriends,
     getPendingFriendRequests,
+    getRecipeComments,
+    postRecipeComment,
     rejectFriendRequest,
     sendFriendRequest,
     updateRecipeSharing,
@@ -107,6 +109,32 @@ function calculateMissingIngredientsFromPantry(recipeIngredients, pantryItems) {
     return recipeIngredients.filter(
         (ingredient) => !pantryItems.some((item) => ingredientMatches(item.name, ingredient))
     );
+}
+
+function buildCommentTree(comments) {
+    const withKeys = (Array.isArray(comments) ? comments : []).map((comment, index) => ({
+        ...comment,
+        _commentKey: String(comment._id || comment.id || `${comment.recipeId}-${comment.createdAt}-${index}`),
+    }));
+
+    const nodes = new Map();
+    withKeys.forEach((comment) => {
+        nodes.set(comment._commentKey, { ...comment, replies: [] });
+    });
+
+    const roots = [];
+    withKeys.forEach((comment) => {
+        const node = nodes.get(comment._commentKey);
+        const parentKey = comment.parentCommentId ? String(comment.parentCommentId) : "";
+        const parentNode = nodes.get(parentKey);
+        if (parentNode) {
+            parentNode.replies.push(node);
+        } else {
+            roots.push(node);
+        }
+    });
+
+    return roots;
 }
 
 export function Recipes() {
@@ -736,12 +764,17 @@ export function FriendsRecipes() {
     const [friendUsername, setFriendUsername] = useState("");
     const [friendActionMessage, setFriendActionMessage] = useState("");
     const [pendingRequests, setPendingRequests] = useState([]);
+    const [friendNameById, setFriendNameById] = useState({});
+    const [commentsByRecipe, setCommentsByRecipe] = useState({});
+    const [commentsLoadingByRecipe, setCommentsLoadingByRecipe] = useState({});
+    const [commentInputByRecipe, setCommentInputByRecipe] = useState({});
+    const [replyTargetByRecipe, setReplyTargetByRecipe] = useState({});
     const [shoppingListMessage, setShoppingListMessage] = useState("");
     const [friendsRecipes, setFriendsRecipes] = useState([]);
     const [pantryItems, setPantryItems] = useState([]);
     const [showDaySelector, setShowDaySelector] = useState(false);
     const [selectedRecipeForCalendar, setSelectedRecipeForCalendar] = useState(null);
-    const { authReady, isAuthenticated } = useAuth();
+    const { authReady, isAuthenticated, currentUser } = useAuth();
 
     useEffect(() => {
         let notificationInterval;
@@ -837,6 +870,30 @@ export function FriendsRecipes() {
         loadRequests();
     }, [authReady, isAuthenticated]);
 
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) {
+            setFriendNameById({});
+            return;
+        }
+
+        const loadFriendDirectory = async () => {
+            try {
+                const response = await getFriends();
+                const friends = Array.isArray(response.friends) ? response.friends : [];
+                const directory = friends.reduce((acc, friend) => {
+                    acc[friend.id] = friend.username;
+                    return acc;
+                }, {});
+                setFriendNameById(directory);
+            } catch (error) {
+                console.error("Failed to load friends directory:", error);
+                setFriendNameById({});
+            }
+        };
+
+        loadFriendDirectory();
+    }, [authReady, isAuthenticated]);
+
     const handleSendRequest = async (event) => {
         event.preventDefault();
         const username = friendUsername.trim();
@@ -869,6 +926,89 @@ export function FriendsRecipes() {
         } catch (error) {
             setFriendActionMessage(error.message || "Could not reject request");
         }
+    };
+
+    const getCommentAuthor = (userId) => {
+        if (!userId) return "Friend";
+        if (currentUser?.id === userId) return "You";
+        return friendNameById[userId] || "Friend";
+    };
+
+    const loadRecipeComments = async (recipeId) => {
+        setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: true }));
+        try {
+            const response = await getRecipeComments(recipeId);
+            setCommentsByRecipe((prev) => ({
+                ...prev,
+                [recipeId]: Array.isArray(response.comments) ? response.comments : [],
+            }));
+        } catch (error) {
+            setFriendActionMessage(error.message || "Could not load comments");
+        } finally {
+            setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: false }));
+        }
+    };
+
+    const handleSaveFriendRecipe = async (recipe) => {
+        try {
+            await apiRequest("/api/recipes", {
+                method: "POST",
+                body: JSON.stringify({
+                    recipeId: recipe.recipeId,
+                    recipeName: recipe.name,
+                    recipeTime: recipe.time,
+                    recipeDescription: recipe.description,
+                    recipeIngredients: recipe.ingredients,
+                    recipeSteps: recipe.steps,
+                }),
+            });
+            setShoppingListMessage(`Saved "${recipe.name}" to your recipes`);
+        } catch (error) {
+            setShoppingListMessage(error.message || "Could not save this recipe");
+        } finally {
+            setTimeout(() => setShoppingListMessage(""), 3000);
+        }
+    };
+
+    const handleSubmitComment = async (recipeId) => {
+        const text = (commentInputByRecipe[recipeId] || "").trim();
+        if (!text) return;
+
+        try {
+            await postRecipeComment(recipeId, {
+                text,
+                parentCommentId: replyTargetByRecipe[recipeId] || null,
+            });
+            setCommentInputByRecipe((prev) => ({ ...prev, [recipeId]: "" }));
+            setReplyTargetByRecipe((prev) => ({ ...prev, [recipeId]: null }));
+            await loadRecipeComments(recipeId);
+        } catch (error) {
+            setFriendActionMessage(error.message || "Could not post comment");
+        }
+    };
+
+    const renderCommentNodes = (nodes, recipeId, depth = 0) => {
+        return nodes.map((comment) => (
+            <li key={comment._commentKey} className="comment-item" style={{ marginLeft: depth ? `${Math.min(depth * 1.25, 3)}rem` : "0" }}>
+                <div className="comment-meta">
+                    <strong>{getCommentAuthor(comment.userId)}</strong>
+                    <span>{comment.createdAt ? new Date(comment.createdAt).toLocaleString() : ""}</span>
+                </div>
+                <p>{comment.text}</p>
+                <button
+                    type="button"
+                    className="comment-reply-btn"
+                    onClick={() => setReplyTargetByRecipe((prev) => ({ ...prev, [recipeId]: comment._commentKey }))}
+                >
+                    Reply
+                </button>
+                {Array.isArray(comment.replies) && comment.replies.length > 0 ? (
+                    <ul className="comment-list">
+                        {renderCommentNodes(comment.replies, recipeId, depth + 1)}
+                    </ul>
+                ) : null}
+            </li>
+        ));
     };
 
     useEffect(() => {
@@ -1121,6 +1261,7 @@ export function FriendsRecipes() {
                                         className="recipe-card-trigger"
                                         data-bs-toggle="modal"
                                         data-bs-target={`#recipeModal-${recipe.recipeId}`}
+                                        onClick={() => loadRecipeComments(recipe.recipeId)}
                                     >
                                         <article className="recipe-card">
                                             <h4>{recipe.name}</h4>
@@ -1159,6 +1300,13 @@ export function FriendsRecipes() {
                                         ></button>
                                     </div>
                                     <div className="modal-body">
+                                        {(() => {
+                                            const comments = commentsByRecipe[recipe.recipeId] || [];
+                                            const commentTree = buildCommentTree(comments);
+                                            const isLoadingComments = Boolean(commentsLoadingByRecipe[recipe.recipeId]);
+                                            const replyTarget = replyTargetByRecipe[recipe.recipeId];
+                                            return (
+                                                <>
                                         <p className="text-muted mb-3">
                                             Shared by {recipe.sharedBy}{recipe.time ? ` • ${recipe.time} minutes` : ''}
                                         </p>
@@ -1188,6 +1336,35 @@ export function FriendsRecipes() {
                                                 );
                                             })()}
                                         </ul>
+                                        <h6>Comments</h6>
+                                        {isLoadingComments ? (
+                                            <p className="muted">Loading comments...</p>
+                                        ) : (
+                                            <ul className="comment-list">
+                                                {commentTree.length === 0 ? (
+                                                    <li className="muted">No comments yet. Start the conversation.</li>
+                                                ) : renderCommentNodes(commentTree, recipe.recipeId)}
+                                            </ul>
+                                        )}
+                                        {replyTarget ? (
+                                            <p className="muted">Replying to a comment. <button type="button" className="comment-reply-btn" onClick={() => setReplyTargetByRecipe((prev) => ({ ...prev, [recipe.recipeId]: null }))}>Cancel reply</button></p>
+                                        ) : null}
+                                        <div className="comment-compose">
+                                            <textarea
+                                                value={commentInputByRecipe[recipe.recipeId] || ""}
+                                                placeholder="Add a comment"
+                                                onChange={(event) => setCommentInputByRecipe((prev) => ({
+                                                    ...prev,
+                                                    [recipe.recipeId]: event.target.value,
+                                                }))}
+                                            />
+                                            <button type="button" className="btn btn-secondary" onClick={() => handleSubmitComment(recipe.recipeId)}>
+                                                Post Comment
+                                            </button>
+                                        </div>
+                                                </>
+                                            );
+                                        })()}
                                     </div>
                                     <div className="modal-footer">
                                         <button
@@ -1217,6 +1394,13 @@ export function FriendsRecipes() {
                                             }}
                                         >
                                             Add to Calendar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary"
+                                            onClick={() => handleSaveFriendRecipe(recipe)}
+                                        >
+                                            Save to My Recipes
                                         </button>
                                         <button
                                             type="button"

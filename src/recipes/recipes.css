@@ -418,3 +418,58 @@
 	color: white;
 	border-color: var(--color-secondary);
 }
+
+.page-recipes .comment-list {
+	list-style: none;
+	padding-left: 0;
+	margin: 0 0 var(--space-sm);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+.page-recipes .comment-item {
+	border: 1px solid #e5e7eb;
+	border-radius: var(--radius-sm);
+	padding: var(--space-sm);
+	background: #f9fafb;
+}
+
+.page-recipes .comment-meta {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--space-sm);
+	font-size: 0.85rem;
+	color: var(--muted);
+	margin-bottom: 0.25rem;
+}
+
+.page-recipes .comment-item p {
+	margin: 0 0 0.35rem;
+}
+
+.page-recipes .comment-reply-btn {
+	border: none;
+	background: transparent;
+	color: var(--color-secondary);
+	font-weight: 600;
+	padding: 0;
+	cursor: pointer;
+}
+
+.page-recipes .comment-compose {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	margin-top: var(--space-sm);
+}
+
+.page-recipes .comment-compose textarea {
+	width: 100%;
+	min-height: 90px;
+	border: 1px solid #d1d5db;
+	border-radius: var(--radius-sm);
+	padding: var(--space-sm);
+	resize: vertical;
+}
