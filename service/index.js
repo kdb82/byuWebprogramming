@@ -6,6 +6,7 @@ const uuid = require("uuid");
 const { getDb } = require("./db");
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
+const userEventStreams = new Map();
 
 const authCookieName = "token";
 const authCookieMaxAgeMs = 1000 * 60 * 60 * 24 * 2;
@@ -13,6 +14,20 @@ const authCookieMaxAgeMs = 1000 * 60 * 60 * 24 * 2;
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.static("public"));
+
+app.locals.notifyUser = async (userId, message) => {
+	const streams = userEventStreams.get(userId);
+	if (!streams || streams.size === 0) {
+		return false;
+	}
+
+	const payload = `data: ${JSON.stringify(message)}\n\n`;
+	for (const stream of streams) {
+		stream.write(payload);
+	}
+
+	return true;
+};
 
 app.use(async (req, res, next) => {
 	const authToken = req.cookies[authCookieName];
@@ -315,6 +330,8 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 		recipeDescription,
 		recipeIngredients,
 		recipeSteps,
+		sourceRecipeId,
+		sourceSharedBy,
 	} = req.body || {};
 
 	if (!recipeId || !recipeName) {
@@ -334,6 +351,8 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 		savedAt: new Date().toISOString(),
 		sharedWith: [],
 		isAutoShared: false,
+		sourceRecipeId: sourceRecipeId ? String(sourceRecipeId) : null,
+		sourceSharedBy: sourceSharedBy ? String(sourceSharedBy) : null,
 	};
 
 	const db = await getDb();
@@ -454,7 +473,55 @@ app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 		.find({ recipeId: id })
 		.sort({ createdAt: 1 })
 		.toArray();
-	res.send({ comments });
+
+	const commenterIds = [...new Set(comments.map((comment) => comment.userId).filter(Boolean))];
+	const users = commenterIds.length
+		? await db
+			.collection("users")
+			.find({ id: { $in: commenterIds } })
+			.project({ _id: 0, id: 1, username: 1 })
+			.toArray()
+		: [];
+
+	const usernameById = users.reduce((acc, user) => {
+		acc[user.id] = user.username;
+		return acc;
+	}, {});
+
+	const enrichedComments = comments.map((comment) => ({
+		...comment,
+		_id: String(comment._id),
+		authorUsername: usernameById[comment.userId] || null,
+	}));
+
+	res.send({ comments: enrichedComments });
+});
+
+app.get("/api/events", requireAuth, (req, res) => {
+	res.setHeader("Content-Type", "text/event-stream");
+	res.setHeader("Cache-Control", "no-cache");
+	res.setHeader("Connection", "keep-alive");
+	res.flushHeaders?.();
+
+	const userId = req.user.id;
+	const streams = userEventStreams.get(userId) || new Set();
+	streams.add(res);
+	userEventStreams.set(userId, streams);
+
+	res.write("retry: 5000\n\n");
+	const keepAlive = setInterval(() => {
+		res.write(": keep-alive\n\n");
+	}, 25000);
+
+	req.on("close", () => {
+		clearInterval(keepAlive);
+		const current = userEventStreams.get(userId);
+		if (!current) return;
+		current.delete(res);
+		if (current.size === 0) {
+			userEventStreams.delete(userId);
+		}
+	});
 });
 
 /* -----------Friend Management endpoints --------------*/

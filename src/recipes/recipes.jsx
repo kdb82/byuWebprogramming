@@ -928,14 +928,18 @@ export function FriendsRecipes() {
         }
     };
 
-    const getCommentAuthor = (userId) => {
+    const getCommentAuthor = (userId, explicitUsername) => {
+        if (explicitUsername) return explicitUsername;
         if (!userId) return "Friend";
         if (currentUser?.id === userId) return "You";
         return friendNameById[userId] || "Friend";
     };
 
-    const loadRecipeComments = async (recipeId) => {
-        setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: true }));
+    const loadRecipeComments = async (recipeId, options = {}) => {
+        const { silent = false } = options;
+        if (!silent) {
+            setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: true }));
+        }
         try {
             const response = await getRecipeComments(recipeId);
             setCommentsByRecipe((prev) => ({
@@ -943,23 +947,75 @@ export function FriendsRecipes() {
                 [recipeId]: Array.isArray(response.comments) ? response.comments : [],
             }));
         } catch (error) {
-            setFriendActionMessage(error.message || "Could not load comments");
+            if (!silent) {
+                setFriendActionMessage(error.message || "Could not load comments");
+            }
         } finally {
-            setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: false }));
+            if (!silent) {
+                setCommentsLoadingByRecipe((prev) => ({ ...prev, [recipeId]: false }));
+            }
         }
     };
 
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) return undefined;
+
+        const eventSource = new EventSource("/api/events");
+        eventSource.onmessage = (event) => {
+            try {
+                const parsed = JSON.parse(event.data || "{}");
+                if (parsed?.event !== "recipe.comment_added") return;
+                const recipeId = String(parsed?.payload?.recipeId || "");
+                if (!recipeId) return;
+
+                setNotifications((prev) => [
+                    {
+                        id: `comment-${recipeId}-${Date.now()}`,
+                        message: "New comment on a shared recipe",
+                        timestamp: new Date().toLocaleTimeString(),
+                    },
+                    ...prev,
+                ].slice(0, 2));
+
+                loadRecipeComments(recipeId, { silent: true });
+            } catch {
+                // ignore malformed events
+            }
+        };
+
+        return () => {
+            eventSource.close();
+        };
+    }, [authReady, isAuthenticated]);
+
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) return undefined;
+        const trackedRecipeIds = Object.keys(commentsByRecipe);
+        if (trackedRecipeIds.length === 0) return undefined;
+
+        const interval = setInterval(() => {
+            trackedRecipeIds.forEach((recipeId) => {
+                loadRecipeComments(recipeId, { silent: true });
+            });
+        }, 10000);
+
+        return () => clearInterval(interval);
+    }, [authReady, isAuthenticated, commentsByRecipe]);
+
     const handleSaveFriendRecipe = async (recipe) => {
         try {
+            const copyRecipeId = `${recipe.recipeId}-copy-${Date.now()}`;
             await apiRequest("/api/recipes", {
                 method: "POST",
                 body: JSON.stringify({
-                    recipeId: recipe.recipeId,
+                    recipeId: copyRecipeId,
                     recipeName: recipe.name,
                     recipeTime: recipe.time,
                     recipeDescription: recipe.description,
                     recipeIngredients: recipe.ingredients,
                     recipeSteps: recipe.steps,
+                    sourceRecipeId: recipe.recipeId,
+                    sourceSharedBy: recipe.sharedBy,
                 }),
             });
             setShoppingListMessage(`Saved "${recipe.name}" to your recipes`);
@@ -991,7 +1047,7 @@ export function FriendsRecipes() {
         return nodes.map((comment) => (
             <li key={comment._commentKey} className="comment-item" style={{ marginLeft: depth ? `${Math.min(depth * 1.25, 3)}rem` : "0" }}>
                 <div className="comment-meta">
-                    <strong>{getCommentAuthor(comment.userId)}</strong>
+                    <strong>{getCommentAuthor(comment.userId, comment.authorUsername)}</strong>
                     <span>{comment.createdAt ? new Date(comment.createdAt).toLocaleString() : ""}</span>
                 </div>
                 <p>{comment.text}</p>
