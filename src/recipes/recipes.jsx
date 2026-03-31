@@ -114,7 +114,12 @@ export function Recipes() {
     const [shoppingListMessage, setShoppingListMessage] = useState("");
     const [recipes, setRecipes] = useState([]);
     const [pantryItems, setPantryItems] = useState([]);
+    const [friends, setFriends] = useState([]);
     const [showDaySelector, setShowDaySelector] = useState(false);
+    const [showShareSelector, setShowShareSelector] = useState(false);
+    const [selectedShareFriendIds, setSelectedShareFriendIds] = useState([]);
+    const [selectedRecipeForSharing, setSelectedRecipeForSharing] = useState(null);
+    const [isSavingShareSelection, setIsSavingShareSelection] = useState(false);
     const [selectedRecipeForCalendar, setSelectedRecipeForCalendar] = useState(null);
     const { authReady, isAuthenticated } = useAuth();
 
@@ -195,6 +200,25 @@ export function Recipes() {
         };
 
         loadPantry();
+    }, [authReady, isAuthenticated]);
+
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) {
+            setFriends([]);
+            return;
+        }
+
+        const loadFriends = async () => {
+            try {
+                const response = await getFriends();
+                setFriends(Array.isArray(response.friends) ? response.friends : []);
+            } catch (error) {
+                console.error("Failed to load friends:", error);
+                setFriends([]);
+            }
+        };
+
+        loadFriends();
     }, [authReady, isAuthenticated]);
 
     // Handle save ingredients
@@ -328,25 +352,43 @@ export function Recipes() {
         return false;
     };
 
-    const handleShareRecipe = async (recipe) => {
+    const handleShareRecipe = (recipe) => {
+        const sharedWith = Array.isArray(recipe.sharedWith) ? recipe.sharedWith : [];
+        setSelectedShareFriendIds(sharedWith.map((id) => String(id)));
+        setSelectedRecipeForSharing(recipe);
+        setShowShareSelector(true);
+    };
+
+    const handleToggleShareFriend = (friendId) => {
+        setSelectedShareFriendIds((prev) => {
+            const normalizedId = String(friendId);
+            if (prev.includes(normalizedId)) {
+                return prev.filter((id) => id !== normalizedId);
+            }
+            return [...prev, normalizedId];
+        });
+    };
+
+    const handleSaveShareSelection = async () => {
+        if (!selectedRecipeForSharing) return;
+
+        setIsSavingShareSelection(true);
         try {
-            const response = await getFriends();
-            const friends = Array.isArray(response.friends) ? response.friends : [];
-            if (!friends.length) return setShoppingListMessage("Add friends first before sharing.");
-            const options = friends.map((friend) => friend.username).join(", ");
-            const selected = window.prompt(`Share with which friend? Available: ${options}`);
-            if (!selected) return;
-            const target = friends.find((friend) => friend.username.toLowerCase() === selected.trim().toLowerCase());
-            if (!target) return setShoppingListMessage("Friend username not found.");
-            const sharedWith = Array.isArray(recipe.sharedWith) ? recipe.sharedWith : [];
-            const nextSharedWith = sharedWith.includes(target.id) ? sharedWith : [...sharedWith, target.id];
-            await updateRecipeSharing(recipe.recipeId, nextSharedWith);
-            setRecipes((prev) => prev.map((item) => item.recipeId === recipe.recipeId ? { ...item, sharedWith: nextSharedWith } : item));
-            setShoppingListMessage(`Shared \"${recipe.name}\" with ${target.username}`);
+            await updateRecipeSharing(selectedRecipeForSharing.recipeId, selectedShareFriendIds);
+            setRecipes((prev) => prev.map((item) => (
+                item.recipeId === selectedRecipeForSharing.recipeId
+                    ? { ...item, sharedWith: selectedShareFriendIds }
+                    : item
+            )));
+            setShoppingListMessage(`Updated sharing for "${selectedRecipeForSharing.name}"`);
             setTimeout(() => setShoppingListMessage(""), 3000);
+            setShowShareSelector(false);
+            setSelectedRecipeForSharing(null);
         } catch (error) {
             setShoppingListMessage(error.message || "Could not share recipe");
             setTimeout(() => setShoppingListMessage(""), 3000);
+        } finally {
+            setIsSavingShareSelection(false);
         }
     };
 
@@ -415,6 +457,7 @@ export function Recipes() {
                                         <article className="recipe-card">
                                             <h4>{recipe.name}</h4>
                                             <p className="recipe-meta">Shared by You</p>
+                                            <p className="recipe-meta">Shared with {(recipe.sharedWith || []).length} friend(s)</p>
                                             <p className="recipe-description">
                                                 {recipe.description || "No description provided."}
                                             </p>
@@ -540,6 +583,85 @@ export function Recipes() {
                     </section>
 
                     {/* Day Selector Modal */}
+                    {showShareSelector && selectedRecipeForSharing && (
+                        <div
+                            style={{
+                                position: "fixed",
+                                inset: 0,
+                                backgroundColor: "rgba(0, 0, 0, 0.5)",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                zIndex: 1060,
+                            }}
+                            onClick={() => {
+                                if (!isSavingShareSelection) {
+                                    setShowShareSelector(false);
+                                    setSelectedRecipeForSharing(null);
+                                }
+                            }}
+                        >
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                    backgroundColor: "white",
+                                    borderRadius: "var(--radius-md)",
+                                    padding: "var(--space-lg)",
+                                    width: "100%",
+                                    maxWidth: "520px",
+                                    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+                                }}
+                            >
+                                <h3 style={{ marginTop: 0 }}>Share Recipe</h3>
+                                <p className="muted">Choose which friends can see "{selectedRecipeForSharing.name}".</p>
+                                {friends.length === 0 ? (
+                                    <p className="muted">No friends yet. Add friends from the Friends page first.</p>
+                                ) : (
+                                    <ul className="api-results" style={{ marginBottom: "var(--space-md)" }}>
+                                        {friends.map((friend) => {
+                                            const friendId = String(friend.id);
+                                            const isChecked = selectedShareFriendIds.includes(friendId);
+                                            return (
+                                                <li key={friend.id} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                                                    <input
+                                                        id={`share-${selectedRecipeForSharing.recipeId}-${friend.id}`}
+                                                        type="checkbox"
+                                                        checked={isChecked}
+                                                        onChange={() => handleToggleShareFriend(friend.id)}
+                                                    />
+                                                    <label htmlFor={`share-${selectedRecipeForSharing.recipeId}-${friend.id}`}>
+                                                        {friend.username}
+                                                    </label>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                                <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-sm)" }}>
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() => {
+                                            setShowShareSelector(false);
+                                            setSelectedRecipeForSharing(null);
+                                        }}
+                                        disabled={isSavingShareSelection}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        onClick={handleSaveShareSelection}
+                                        disabled={isSavingShareSelection || friends.length === 0}
+                                    >
+                                        {isSavingShareSelection ? "Saving..." : "Save Sharing"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {showDaySelector && (
                         <div
                             style={{
