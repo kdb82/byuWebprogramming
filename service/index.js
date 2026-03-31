@@ -155,6 +155,36 @@ app.get("/api/user/me", requireAuth, (req, res) => {
     });
 });
 
+async function getOrCreateUserSettings(userId) {
+	const db = await getDb();
+	const settingsCollection = db.collection("userSettings");
+	const defaults = { userId, privacyRules: { defaultAutoShare: false, autoShareFriendIds: [] }, notificationsEnabled: true };
+	const existing = await settingsCollection.findOne({ userId }, { projection: { _id: 0 } });
+	if (existing) return existing;
+	await settingsCollection.insertOne(defaults);
+	return defaults;
+}
+
+app.get("/api/user/settings", requireAuth, async (req, res) => {
+	const settings = await getOrCreateUserSettings(req.user.id);
+	res.send(settings);
+});
+
+app.put("/api/user/settings", requireAuth, async (req, res) => {
+	const { privacyRules, notificationsEnabled } = req.body || {};
+	if (privacyRules && (!privacyRules || typeof privacyRules !== "object" || !Array.isArray(privacyRules.autoShareFriendIds))) {
+		return res.status(400).send({ message: "privacyRules must include autoShareFriendIds array" });
+	}
+	if (notificationsEnabled !== undefined && typeof notificationsEnabled !== "boolean") {
+		return res.status(400).send({ message: "notificationsEnabled must be a boolean" });
+	}
+	const settings = await getOrCreateUserSettings(req.user.id);
+	const merged = { ...settings, ...(privacyRules ? { privacyRules: { ...settings.privacyRules, ...privacyRules } } : {}), ...(notificationsEnabled !== undefined ? { notificationsEnabled } : {}) };
+	const db = await getDb();
+	await db.collection("userSettings").updateOne({ userId: req.user.id }, { $set: merged }, { upsert: true });
+	res.send({ settings: merged });
+});
+
 /* -----------Pantry endpoints --------------*/
 
 const defaultCategories = [
