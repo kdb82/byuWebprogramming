@@ -178,6 +178,21 @@ app.put("/api/user/settings", requireAuth, async (req, res) => {
 	if (notificationsEnabled !== undefined && typeof notificationsEnabled !== "boolean") {
 		return res.status(400).send({ message: "notificationsEnabled must be a boolean" });
 	}
+	if (privacyRules?.autoShareFriendIds) {
+		const db = await getDb();
+		const friendships = await db.collection("friendships").find({
+			status: "accepted",
+			$or: [
+				{ userId: req.user.id, friendId: { $in: privacyRules.autoShareFriendIds } },
+				{ friendId: req.user.id, userId: { $in: privacyRules.autoShareFriendIds } }
+			]
+		}).toArray();
+		const acceptedFriendIds = new Set(friendships.map((f) => (f.userId === req.user.id ? f.friendId : f.userId)));
+		const hasInvalidId = privacyRules.autoShareFriendIds.some((id) => !acceptedFriendIds.has(id));
+		if (hasInvalidId) {
+			return res.status(400).send({ message: "autoShareFriendIds can only include accepted friends" });
+		}
+	}
 	const settings = await getOrCreateUserSettings(req.user.id);
 	const merged = { ...settings, ...(privacyRules ? { privacyRules: { ...settings.privacyRules, ...privacyRules } } : {}), ...(notificationsEnabled !== undefined ? { notificationsEnabled } : {}) };
 	const db = await getDb();
