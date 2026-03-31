@@ -84,6 +84,22 @@ nav a {
 	font-weight: 500;
 }
 
+.friends-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.2rem;
+	height: 1.2rem;
+	margin-left: 0.35rem;
+	padding: 0 0.35rem;
+	border-radius: 999px;
+	background: #c94259;
+	color: #fff;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
 nav a:hover {
 	color: var(--color-secondary);
 }

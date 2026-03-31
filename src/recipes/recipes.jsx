@@ -774,13 +774,18 @@ export function FriendsRecipes() {
     const [pantryItems, setPantryItems] = useState([]);
     const [showDaySelector, setShowDaySelector] = useState(false);
     const [selectedRecipeForCalendar, setSelectedRecipeForCalendar] = useState(null);
-    const { authReady, isAuthenticated, currentUser } = useAuth();
+    const { authReady, isAuthenticated, currentUser, notificationsEnabled, clearFriendsUnreadCount } = useAuth();
+
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) return;
+        clearFriendsUnreadCount();
+    }, [authReady, isAuthenticated, clearFriendsUnreadCount]);
 
     useEffect(() => {
         let notificationInterval;
         let recipeInterval;
 
-        if (!authReady || !isAuthenticated) {
+        if (!authReady || !isAuthenticated || !notificationsEnabled) {
 			setNotifications([]);
 			setFriendsRecipes([]);
 			return undefined;
@@ -849,7 +854,7 @@ export function FriendsRecipes() {
                 clearInterval(recipeInterval);
             }
         };
-    }, [authReady, isAuthenticated]);
+    }, [authReady, isAuthenticated, notificationsEnabled]);
 
     useEffect(() => {
         if (!authReady || !isAuthenticated) {
@@ -958,7 +963,7 @@ export function FriendsRecipes() {
     };
 
     useEffect(() => {
-        if (!authReady || !isAuthenticated) return undefined;
+        if (!authReady || !isAuthenticated || !notificationsEnabled) return undefined;
 
         const eventSource = new EventSource("/api/events");
         eventSource.onmessage = (event) => {
@@ -986,10 +991,10 @@ export function FriendsRecipes() {
         return () => {
             eventSource.close();
         };
-    }, [authReady, isAuthenticated]);
+    }, [authReady, isAuthenticated, notificationsEnabled]);
 
     useEffect(() => {
-        if (!authReady || !isAuthenticated) return undefined;
+        if (!authReady || !isAuthenticated || !notificationsEnabled) return undefined;
         const trackedRecipeIds = Object.keys(commentsByRecipe);
         if (trackedRecipeIds.length === 0) return undefined;
 
@@ -1000,7 +1005,7 @@ export function FriendsRecipes() {
         }, 10000);
 
         return () => clearInterval(interval);
-    }, [authReady, isAuthenticated, commentsByRecipe]);
+    }, [authReady, isAuthenticated, notificationsEnabled, commentsByRecipe]);
 
     const handleSaveFriendRecipe = async (recipe) => {
         try {

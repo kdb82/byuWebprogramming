@@ -12,7 +12,7 @@ import { ProtectedRoute } from "./global_components/ProtectedRoute";
 import { useAuth } from "./global_components/AuthContext";
 
 function AppContent() {
-	const { currentUser, logout, isAuthenticated } = useAuth();
+	const { currentUser, logout, isAuthenticated, friendsUnreadCount } = useAuth();
 	const navigate = useNavigate();
 
 	const handleLogout = async () => {
@@ -31,7 +31,16 @@ function AppContent() {
 								<>
 									<li><NavLink to="/pantry">Pantry</NavLink></li>
 									<li><NavLink to="/recipes">Recipes</NavLink></li>
-									<li><NavLink to="/recipes/friends">Friends</NavLink></li>
+									<li>
+										<NavLink to="/recipes/friends">
+											Friends
+											{friendsUnreadCount > 0 ? (
+												<span className="friends-badge" aria-label={`${friendsUnreadCount} unread friend notifications`}>
+													{friendsUnreadCount}
+												</span>
+											) : null}
+										</NavLink>
+									</li>
 									<li><NavLink to="/ai-assistant">AI Assistant</NavLink></li>
 									<li><NavLink to="/calendar">Planner</NavLink></li>
 									<li><NavLink to="/settings">Settings</NavLink></li>

@@ -8,7 +8,7 @@ import {
 import { useAuth } from "../global_components/AuthContext";
 
 export function Settings() {
-  const { authReady, isAuthenticated } = useAuth();
+  const { authReady, isAuthenticated, setNotificationsEnabled: setGlobalNotificationsEnabled } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export function Settings() {
           getFriends(),
         ]);
 
-        const settings = settingsResponse.settings || {};
+        const settings = settingsResponse || {};
         const privacyRules = settings.privacyRules || {};
 
         setNotificationsEnabled(settings.notificationsEnabled !== false);
@@ -80,6 +80,8 @@ export function Settings() {
           autoShareFriendIds: selectedFriendIds,
         },
       });
+
+      setGlobalNotificationsEnabled(notificationsEnabled);
 
       setSuccess("Settings saved");
     } catch (saveError) {
