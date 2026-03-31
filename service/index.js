@@ -428,6 +428,41 @@ app.post("/api/friends/request", requireAuth, async (req, res) => {
 	res.status(201).send({ message: "Friend request sent" });
 });
 
+app.put("/api/friends/:friendId/accept", requireAuth, async (req, res) => {
+	const { friendId } = req.params;
+	const db = await getDb();
+	
+	const friendship = await db.collection("friendships").findOne({
+		userId: friendId,
+		friendId: req.user.id,
+		status: "pending"
+	});
+
+	if (!friendship) {
+		return res.status(404).send({ message: "Friend request not found" });
+	}
+
+	await db.collection("friendships").updateOne(
+		{ _id: friendship._id },
+		{ $set: { status: "accepted" } }
+	);
+
+	res.status(200).send({ message: "Friend request accepted" });
+});
+
+app.delete("/api/friends/:friendId/reject", requireAuth, async (req, res) => {
+	const { friendId } = req.params;
+	const db = await getDb();
+
+	await db.collection("friendships").deleteOne({
+		userId: friendId,
+		friendId: req.user.id,
+		status: "pending"
+	});
+
+	res.status(200).send({ message: "Friend request rejected" });
+});
+
 app.get("/api/shopping-list", requireAuth, async (req, res) => {
 	const db = await getDb();
 	const doc = await db
