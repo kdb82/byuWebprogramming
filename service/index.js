@@ -165,6 +165,25 @@ async function getOrCreateUserSettings(userId) {
 	return defaults;
 }
 
+async function isUserNotificationsEnabled(userId) {
+	const settings = await getOrCreateUserSettings(userId);
+	return settings.notificationsEnabled !== false;
+}
+
+async function emitIfEnabled(userId, event, payload) {
+	if (!userId || !(await isUserNotificationsEnabled(userId))) {
+		return false;
+	}
+
+	const notifier = app.locals.notifyUser;
+	if (typeof notifier === "function") {
+		await notifier(userId, { event, payload });
+		return true;
+	}
+
+	return false;
+}
+
 app.get("/api/user/settings", requireAuth, async (req, res) => {
 	const settings = await getOrCreateUserSettings(req.user.id);
 	res.send(settings);
@@ -405,6 +424,7 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	}
 
 	const db = await getDb();
+	const recipe = await db.collection("recipes").findOne({ recipeId: String(id) }, { projection: { userId: 1 } });
 	const comment = {
 		recipeId: id,
 		userId: req.user.id,
@@ -414,7 +434,16 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	};
 
 	const result = await db.collection("comments").insertOne(comment);
-	res.status(201).send({ comment: { ...comment, _id: result.insertedId } });
+	let notifyOwner = false;
+	if (recipe?.userId && recipe.userId !== req.user.id) {
+		notifyOwner = await emitIfEnabled(recipe.userId, "recipe.comment_added", {
+			recipeId: String(id),
+			commentId: String(result.insertedId),
+			fromUserId: req.user.id,
+		});
+	}
+
+	res.status(201).send({ comment: { ...comment, _id: result.insertedId }, notifyOwner });
 });
 
 app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
