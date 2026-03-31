@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 import {
     acceptFriendRequest,
     apiRequest,
+    getFriends,
     getPendingFriendRequests,
     rejectFriendRequest,
     sendFriendRequest,
+    updateRecipeSharing,
 } from "../apiRequest";
 import { useAuth } from "../global_components/AuthContext";
 
@@ -326,6 +328,28 @@ export function Recipes() {
         return false;
     };
 
+    const handleShareRecipe = async (recipe) => {
+        try {
+            const response = await getFriends();
+            const friends = Array.isArray(response.friends) ? response.friends : [];
+            if (!friends.length) return setShoppingListMessage("Add friends first before sharing.");
+            const options = friends.map((friend) => friend.username).join(", ");
+            const selected = window.prompt(`Share with which friend? Available: ${options}`);
+            if (!selected) return;
+            const target = friends.find((friend) => friend.username.toLowerCase() === selected.trim().toLowerCase());
+            if (!target) return setShoppingListMessage("Friend username not found.");
+            const sharedWith = Array.isArray(recipe.sharedWith) ? recipe.sharedWith : [];
+            const nextSharedWith = sharedWith.includes(target.id) ? sharedWith : [...sharedWith, target.id];
+            await updateRecipeSharing(recipe.recipeId, nextSharedWith);
+            setRecipes((prev) => prev.map((item) => item.recipeId === recipe.recipeId ? { ...item, sharedWith: nextSharedWith } : item));
+            setShoppingListMessage(`Shared \"${recipe.name}\" with ${target.username}`);
+            setTimeout(() => setShoppingListMessage(""), 3000);
+        } catch (error) {
+            setShoppingListMessage(error.message || "Could not share recipe");
+            setTimeout(() => setShoppingListMessage(""), 3000);
+        }
+    };
+
     return (
         <div className="page-recipes">\n            <main id="main-content">
                 <div className="container">
@@ -490,6 +514,9 @@ export function Recipes() {
                                             }}
                                         >
                                             Add to Calendar
+                                        </button>
+                                        <button type="button" className="btn btn-secondary" onClick={() => handleShareRecipe(recipe)}>
+                                            Share Recipe
                                         </button>
                                         <button
                                             type="button"
