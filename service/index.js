@@ -339,6 +339,26 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 	}
 
 	const normalizedId = String(recipeId);
+	const settings = await getOrCreateUserSettings(req.user.id);
+	let autoSharedFriendIds = [];
+
+	if (settings?.privacyRules?.defaultAutoShare && Array.isArray(settings?.privacyRules?.autoShareFriendIds)) {
+		const configuredIds = settings.privacyRules.autoShareFriendIds;
+		if (configuredIds.length) {
+			const db = await getDb();
+			const friendships = await db.collection("friendships").find({
+				status: "accepted",
+				$or: [
+					{ userId: req.user.id, friendId: { $in: configuredIds } },
+					{ friendId: req.user.id, userId: { $in: configuredIds } },
+				],
+			}).toArray();
+
+			autoSharedFriendIds = friendships.map((friendship) => (
+				friendship.userId === req.user.id ? friendship.friendId : friendship.userId
+			));
+		}
+	}
 
 	const recipe = {
 		userId: req.user.id,
@@ -349,8 +369,8 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 		ingredients: Array.isArray(recipeIngredients) ? recipeIngredients : [],
 		steps: Array.isArray(recipeSteps) ? recipeSteps : [],
 		savedAt: new Date().toISOString(),
-		sharedWith: [],
-		isAutoShared: false,
+		sharedWith: autoSharedFriendIds,
+		isAutoShared: Boolean(settings?.privacyRules?.defaultAutoShare && autoSharedFriendIds.length > 0),
 		sourceRecipeId: sourceRecipeId ? String(sourceRecipeId) : null,
 		sourceSharedBy: sourceSharedBy ? String(sourceSharedBy) : null,
 	};
@@ -443,9 +463,21 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	}
 
 	const db = await getDb();
-	const recipe = await db.collection("recipes").findOne({ recipeId: String(id) }, { projection: { userId: 1 } });
+	const recipe = await db.collection("recipes").findOne({
+		recipeId: String(id),
+		$or: [
+			{ userId: req.user.id },
+			{ sharedWith: req.user.id },
+		],
+	}, { projection: { userId: 1 } });
+
+	if (!recipe) {
+		return res.status(404).send({ message: "Recipe not found or access denied" });
+	}
+
 	const comment = {
 		recipeId: id,
+		recipeOwnerId: recipe.userId,
 		userId: req.user.id,
 		text,
 		parentCommentId: parentCommentId || null,
@@ -468,9 +500,27 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	const { id } = req.params;
 	const db = await getDb();
+	const recipe = await db.collection("recipes").findOne({
+		recipeId: String(id),
+		$or: [
+			{ userId: req.user.id },
+			{ sharedWith: req.user.id },
+		],
+	}, { projection: { userId: 1 } });
+
+	if (!recipe) {
+		return res.status(404).send({ message: "Recipe not found or access denied" });
+	}
+
 	const comments = await db
 		.collection("comments")
-		.find({ recipeId: id })
+		.find({
+			recipeId: id,
+			$or: [
+				{ recipeOwnerId: recipe.userId },
+				{ recipeOwnerId: { $exists: false } },
+			],
+		})
 		.sort({ createdAt: 1 })
 		.toArray();
 
@@ -687,72 +737,73 @@ app.put("/api/meal-plan", requireAuth, async (req, res) => {
 	res.send({ plan });
 });
 
-const friendActivity = [
-	{
-		id: "activity_1",
-		message: 'Sarah saved "Garlic Pasta" to their recipes',
-		timestamp: "10:24:00 AM",
-	},
-	{
-		id: "activity_2",
-		message: 'Mike saved "Chicken Salad" to their recipes',
-		timestamp: "11:10:00 AM",
-	},
-	{
-		id: "activity_3",
-		message: 'Emma saved "Salmon Teriyaki" to their recipes',
-		timestamp: "1:42:00 PM",
-	},
-];
+app.get("/api/friends/activity", requireAuth, async (req, res) => {
+	const db = await getDb();
+	const recipes = await db
+		.collection("recipes")
+		.find({ sharedWith: req.user.id })
+		.project({ _id: 0, recipeId: 1, name: 1, userId: 1, savedAt: 1 })
+		.sort({ savedAt: -1 })
+		.limit(10)
+		.toArray();
 
-const friendRecipes = [
-	{
-		recipeId: "friend_1",
-		name: "Garlic Pasta",
-		description: "Creamy garlic pasta with fresh herbs",
-		ingredients: ["garlic", "pasta", "olive oil", "parmesan", "basil"],
-		steps: [
-			"Boil the pasta until al dente.",
-			"Saute garlic in olive oil until fragrant.",
-			"Toss pasta with the garlic oil, parmesan, and basil.",
-		],
-		sharedBy: "Sarah",
-		time: 25,
-	},
-	{
-		recipeId: "friend_2",
-		name: "Chicken Salad",
-		description: "Fresh greens with grilled chicken and a light vinaigrette",
-		ingredients: ["chicken breast", "mixed greens", "tomatoes", "cucumber", "vinaigrette"],
-		steps: [
-			"Season and grill the chicken breast.",
-			"Chop the vegetables and add them to a bowl.",
-			"Slice the chicken and serve over the greens with vinaigrette.",
-		],
-		sharedBy: "Mike",
-		time: 30,
-	},
-	{
-		recipeId: "friend_3",
-		name: "Salmon Teriyaki",
-		description: "Glazed salmon with teriyaki sauce and rice",
-		ingredients: ["salmon", "teriyaki sauce", "rice", "broccoli", "sesame seeds"],
-		steps: [
-			"Cook the rice according to package directions.",
-			"Bake or pan-sear the salmon and brush with teriyaki sauce.",
-			"Steam the broccoli and plate with the salmon and rice.",
-		],
-		sharedBy: "Emma",
-		time: 35,
-	},
-];
+	if (recipes.length === 0) {
+		return res.send({ items: [] });
+	}
 
-app.get("/api/friends/activity", requireAuth, (req, res) => {
-	res.send({ items: friendActivity });
+	const ownerIds = [...new Set(recipes.map((recipe) => recipe.userId).filter(Boolean))];
+	const owners = await db
+		.collection("users")
+		.find({ id: { $in: ownerIds } })
+		.project({ _id: 0, id: 1, username: 1 })
+		.toArray();
+	const ownerNameById = owners.reduce((acc, owner) => {
+		acc[owner.id] = owner.username;
+		return acc;
+	}, {});
+
+	const items = recipes.map((recipe, index) => ({
+		id: `activity_${recipe.recipeId}_${index}`,
+		message: `${ownerNameById[recipe.userId] || "A friend"} saved "${recipe.name}"`,
+		timestamp: recipe.savedAt ? new Date(recipe.savedAt).toLocaleTimeString() : new Date().toLocaleTimeString(),
+	}));
+
+	res.send({ items });
 });
 
-app.get("/api/friends/recipes", requireAuth, (req, res) => {
-	res.send({ items: friendRecipes });
+app.get("/api/friends/recipes", requireAuth, async (req, res) => {
+	const db = await getDb();
+	const recipes = await db
+		.collection("recipes")
+		.find({ sharedWith: req.user.id })
+		.project({ _id: 0 })
+		.sort({ savedAt: -1 })
+		.toArray();
+
+	if (recipes.length === 0) {
+		return res.send({ items: [] });
+	}
+
+	const ownerIds = [...new Set(recipes.map((recipe) => recipe.userId).filter(Boolean))];
+	const owners = await db
+		.collection("users")
+		.find({ id: { $in: ownerIds } })
+		.project({ _id: 0, id: 1, username: 1 })
+		.toArray();
+	const ownerNameById = owners.reduce((acc, owner) => {
+		acc[owner.id] = owner.username;
+		return acc;
+	}, {});
+
+	const items = recipes.map((recipe) => {
+		const { userId, ...recipeData } = recipe;
+		return {
+			...recipeData,
+			sharedBy: ownerNameById[userId] || "Friend",
+		};
+	});
+
+	res.send({ items });
 });
 
 app.post("/api/ai/chat", requireAuth, async (req, res) => {
