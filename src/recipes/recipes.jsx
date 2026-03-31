@@ -3,7 +3,13 @@ import "../global.css";
 import "./recipes.css";
 import { NavLink } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { apiRequest } from "../apiRequest";
+import {
+    acceptFriendRequest,
+    apiRequest,
+    getPendingFriendRequests,
+    rejectFriendRequest,
+    sendFriendRequest,
+} from "../apiRequest";
 import { useAuth } from "../global_components/AuthContext";
 
 function normalizeIngredientForMatch(value) {
@@ -578,6 +584,9 @@ export function Recipes() {
 
 export function FriendsRecipes() {
     const [notifications, setNotifications] = useState([]);
+    const [friendUsername, setFriendUsername] = useState("");
+    const [friendActionMessage, setFriendActionMessage] = useState("");
+    const [pendingRequests, setPendingRequests] = useState([]);
     const [shoppingListMessage, setShoppingListMessage] = useState("");
     const [friendsRecipes, setFriendsRecipes] = useState([]);
     const [pantryItems, setPantryItems] = useState([]);
@@ -659,6 +668,59 @@ export function FriendsRecipes() {
             }
         };
     }, [authReady, isAuthenticated]);
+
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) {
+            setPendingRequests([]);
+            return;
+        }
+
+        const loadRequests = async () => {
+            try {
+                const response = await getPendingFriendRequests();
+                setPendingRequests(Array.isArray(response.requests) ? response.requests : []);
+            } catch (error) {
+                console.error("Failed to load pending requests:", error);
+                setPendingRequests([]);
+            }
+        };
+
+        loadRequests();
+    }, [authReady, isAuthenticated]);
+
+    const handleSendRequest = async (event) => {
+        event.preventDefault();
+        const username = friendUsername.trim();
+        if (!username) return;
+
+        try {
+            await sendFriendRequest(username);
+            setFriendActionMessage(`Friend request sent to ${username}`);
+            setFriendUsername("");
+        } catch (error) {
+            setFriendActionMessage(error.message || "Could not send friend request");
+        }
+    };
+
+    const handleAcceptRequest = async (friendId) => {
+        try {
+            await acceptFriendRequest(friendId);
+            setPendingRequests((prev) => prev.filter((request) => request.id !== friendId));
+            setFriendActionMessage("Friend request accepted");
+        } catch (error) {
+            setFriendActionMessage(error.message || "Could not accept request");
+        }
+    };
+
+    const handleRejectRequest = async (friendId) => {
+        try {
+            await rejectFriendRequest(friendId);
+            setPendingRequests((prev) => prev.filter((request) => request.id !== friendId));
+            setFriendActionMessage("Friend request rejected");
+        } catch (error) {
+            setFriendActionMessage(error.message || "Could not reject request");
+        }
+    };
 
     useEffect(() => {
         if (!authReady || !isAuthenticated) {
@@ -843,6 +905,39 @@ export function FriendsRecipes() {
                         {shoppingListMessage && (
                             <p className="feedback-message" role="status">{shoppingListMessage}</p>
                         )}
+                    </section>
+
+                    <section className="placeholder-card" aria-labelledby="friend-actions-title">
+                        <h3 id="friend-actions-title">Friend Management</h3>
+                        <form className="inline-form" onSubmit={handleSendRequest}>
+                            <label htmlFor="friend-username">Add by username</label>
+                            <input
+                                id="friend-username"
+                                type="text"
+                                placeholder="username"
+                                value={friendUsername}
+                                onChange={(event) => setFriendUsername(event.target.value)}
+                            />
+                            <button type="submit">Send Request</button>
+                        </form>
+
+                        <h4 style={{ marginTop: "1rem" }}>Pending Requests</h4>
+                        <ul className="api-results">
+                            {pendingRequests.length === 0 ? (
+                                <li className="muted">No pending requests.</li>
+                            ) : (
+                                pendingRequests.map((request) => (
+                                    <li key={request.id}>
+                                        <span>{request.username}</span>
+                                        <div style={{ display: "inline-flex", gap: "0.5rem", marginLeft: "0.75rem" }}>
+                                            <button type="button" onClick={() => handleAcceptRequest(request.id)}>Accept</button>
+                                            <button type="button" onClick={() => handleRejectRequest(request.id)}>Reject</button>
+                                        </div>
+                                    </li>
+                                ))
+                            )}
+                        </ul>
+                        {friendActionMessage && <p className="muted">{friendActionMessage}</p>}
                     </section>
 
                     {/* View Toggle */}

@@ -7,6 +7,7 @@ import { Pantry } from "./pantry/pantry";
 import { FriendsRecipes, Recipes } from "./recipes/recipes";
 import { Calendar } from "./calendar/calendar";
 import { AILanding } from "./aiLanding/ailanding";
+import { Settings } from "./settings/settings";
 import { ProtectedRoute } from "./global_components/ProtectedRoute";
 import { useAuth } from "./global_components/AuthContext";
 
@@ -56,7 +57,7 @@ function AppContent() {
 				<Route path="/pantry" element={<ProtectedRoute><Pantry /></ProtectedRoute>} />
 				<Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
 				<Route path="/ai-assistant" element={<ProtectedRoute><AILanding /></ProtectedRoute>} />
-				<Route path="/settings" element={<ProtectedRoute><div className="container"><h2>Settings</h2><p>Settings UI coming next.</p></div></ProtectedRoute>} />
+				<Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 			</Routes>
 
 			<footer className="app-footer">

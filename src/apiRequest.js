@@ -33,3 +33,33 @@ export function updateUserSettings(payload) {
 export function getPendingFriendRequests() {
   return apiRequest("/api/friends/requests");
 }
+
+export function getFriends() {
+  return apiRequest("/api/friends");
+}
+
+export function sendFriendRequest(username) {
+  return apiRequest("/api/friends/request", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+}
+
+export function acceptFriendRequest(friendId) {
+  return apiRequest(`/api/friends/${friendId}/accept`, {
+    method: "PUT",
+  });
+}
+
+export function rejectFriendRequest(friendId) {
+  return apiRequest(`/api/friends/${friendId}/reject`, {
+    method: "DELETE",
+  });
+}
+
+export function updateRecipeSharing(recipeId, sharedWith) {
+  return apiRequest(`/api/recipes/${recipeId}/sharing`, {
+    method: "PUT",
+    body: JSON.stringify({ sharedWith }),
+  });
+}
