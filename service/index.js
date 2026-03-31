@@ -434,6 +434,23 @@ app.get("/api/friends", requireAuth, async (req, res) => {
 	res.send({ friends });
 });
 
+app.get("/api/friends/requests", requireAuth, async (req, res) => {
+	const db = await getDb();
+	const incomingRequests = await db
+		.collection("friendships")
+		.find({ friendId: req.user.id, status: "pending" })
+		.toArray();
+
+	const requesterIds = incomingRequests.map((f) => f.userId);
+	const requesters = await db
+		.collection("users")
+		.find({ id: { $in: requesterIds } })
+		.project({ _id: 0, id: 1, username: 1, email: 1 })
+		.toArray();
+
+	res.send({ requests: requesters });
+});
+
 app.post("/api/friends/request", requireAuth, async (req, res) => {
 	const { username } = req.body;
 
