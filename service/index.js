@@ -295,6 +295,51 @@ app.delete("/api/recipes/:id", requireAuth, async (req, res) => {
 	res.send({ message: "Recipe deleted" });
 });
 
+/* -----------Friend Recipes & Comments endpoints --------------*/
+
+app.get("/api/friends/:friendId/recipes", requireAuth, async (req, res) => {
+	const { friendId } = req.params;
+	const db = await getDb();
+	const recipes = await db
+		.collection("recipes")
+		.find({ userId: friendId, sharedWith: req.user.id })
+		.project({ _id: 0, userId: 0 })
+		.toArray();
+	res.send(recipes);
+});
+
+app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
+	const { id } = req.params;
+	const { text, parentCommentId } = req.body;
+
+	if (!text || typeof text !== "string") {
+		return res.status(400).send({ message: "Comment text is required" });
+	}
+
+	const db = await getDb();
+	const comment = {
+		recipeId: id,
+		userId: req.user.id,
+		text,
+		parentCommentId: parentCommentId || null,
+		createdAt: new Date().toISOString(),
+	};
+
+	const result = await db.collection("comments").insertOne(comment);
+	res.status(201).send({ comment: { ...comment, _id: result.insertedId } });
+});
+
+app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
+	const { id } = req.params;
+	const db = await getDb();
+	const comments = await db
+		.collection("comments")
+		.find({ recipeId: id })
+		.sort({ createdAt: 1 })
+		.toArray();
+	res.send({ comments });
+});
+
 app.get("/api/shopping-list", requireAuth, async (req, res) => {
 	const db = await getDb();
 	const doc = await db
