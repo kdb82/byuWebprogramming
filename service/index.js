@@ -15,6 +15,35 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.static("public"));
 
+const defaultNotificationPreferences = {
+	recipeShared: true,
+	commentAdded: true,
+	friendRequests: true,
+};
+
+const notificationEventPreferenceMap = {
+	"recipe.shared": "recipeShared",
+	"recipe.comment_added": "commentAdded",
+	"friend.requested": "friendRequests",
+};
+
+function normalizeUserSettings(userId, settings = {}) {
+	return {
+		userId,
+		privacyRules: {
+			defaultAutoShare: Boolean(settings?.privacyRules?.defaultAutoShare),
+			autoShareFriendIds: Array.isArray(settings?.privacyRules?.autoShareFriendIds)
+				? settings.privacyRules.autoShareFriendIds
+				: [],
+		},
+		notificationsEnabled: settings.notificationsEnabled !== false,
+		notificationPreferences: {
+			...defaultNotificationPreferences,
+			...(settings.notificationPreferences || {}),
+		},
+	};
+}
+
 app.locals.notifyUser = async (userId, message) => {
 	const streams = userEventStreams.get(userId);
 	if (!streams || streams.size === 0) {
@@ -173,20 +202,40 @@ app.get("/api/user/me", requireAuth, (req, res) => {
 async function getOrCreateUserSettings(userId) {
 	const db = await getDb();
 	const settingsCollection = db.collection("userSettings");
-	const defaults = { userId, privacyRules: { defaultAutoShare: false, autoShareFriendIds: [] }, notificationsEnabled: true };
+	const defaults = normalizeUserSettings(userId);
 	const existing = await settingsCollection.findOne({ userId }, { projection: { _id: 0 } });
-	if (existing) return existing;
+	if (existing) {
+		const normalized = normalizeUserSettings(userId, existing);
+		if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
+			await settingsCollection.updateOne({ userId }, { $set: normalized }, { upsert: true });
+		}
+		return normalized;
+	}
 	await settingsCollection.insertOne(defaults);
 	return defaults;
 }
 
-async function isUserNotificationsEnabled(userId) {
-	const settings = await getOrCreateUserSettings(userId);
-	return settings.notificationsEnabled !== false;
+function isEventEnabledInSettings(settings, event) {
+	if (!settings || settings.notificationsEnabled === false) {
+		return false;
+	}
+
+	const preferenceKey = notificationEventPreferenceMap[event];
+	if (!preferenceKey) {
+		return true;
+	}
+
+	const preferences = settings.notificationPreferences || defaultNotificationPreferences;
+	return preferences[preferenceKey] !== false;
 }
 
 async function emitIfEnabled(userId, event, payload) {
-	if (!userId || !(await isUserNotificationsEnabled(userId))) {
+	if (!userId) {
+		return false;
+	}
+
+	const settings = await getOrCreateUserSettings(userId);
+	if (!isEventEnabledInSettings(settings, event)) {
 		return false;
 	}
 
@@ -205,12 +254,24 @@ app.get("/api/user/settings", requireAuth, async (req, res) => {
 });
 
 app.put("/api/user/settings", requireAuth, async (req, res) => {
-	const { privacyRules, notificationsEnabled } = req.body || {};
+	const { privacyRules, notificationsEnabled, notificationPreferences } = req.body || {};
 	if (privacyRules && (!privacyRules || typeof privacyRules !== "object" || !Array.isArray(privacyRules.autoShareFriendIds))) {
 		return res.status(400).send({ message: "privacyRules must include autoShareFriendIds array" });
 	}
 	if (notificationsEnabled !== undefined && typeof notificationsEnabled !== "boolean") {
 		return res.status(400).send({ message: "notificationsEnabled must be a boolean" });
+	}
+	if (notificationPreferences !== undefined) {
+		if (!notificationPreferences || typeof notificationPreferences !== "object") {
+			return res.status(400).send({ message: "notificationPreferences must be an object" });
+		}
+		const allowedKeys = Object.keys(defaultNotificationPreferences);
+		const invalidPreference = Object.keys(notificationPreferences).find((key) => (
+			!allowedKeys.includes(key) || typeof notificationPreferences[key] !== "boolean"
+		));
+		if (invalidPreference) {
+			return res.status(400).send({ message: "notificationPreferences contains invalid keys or values" });
+		}
 	}
 	if (privacyRules?.autoShareFriendIds) {
 		const db = await getDb();
@@ -228,7 +289,12 @@ app.put("/api/user/settings", requireAuth, async (req, res) => {
 		}
 	}
 	const settings = await getOrCreateUserSettings(req.user.id);
-	const merged = { ...settings, ...(privacyRules ? { privacyRules: { ...settings.privacyRules, ...privacyRules } } : {}), ...(notificationsEnabled !== undefined ? { notificationsEnabled } : {}) };
+	const merged = {
+		...settings,
+		...(privacyRules ? { privacyRules: { ...settings.privacyRules, ...privacyRules } } : {}),
+		...(notificationsEnabled !== undefined ? { notificationsEnabled } : {}),
+		...(notificationPreferences ? { notificationPreferences: { ...settings.notificationPreferences, ...notificationPreferences } } : {}),
+	};
 	const db = await getDb();
 	await db.collection("userSettings").updateOne({ userId: req.user.id }, { $set: merged }, { upsert: true });
 	res.send({ settings: merged });
@@ -382,6 +448,16 @@ app.post("/api/recipes", requireAuth, async (req, res) => {
 		{ upsert: true }
 	);
 
+	if (Array.isArray(autoSharedFriendIds) && autoSharedFriendIds.length > 0) {
+		await Promise.all(autoSharedFriendIds.map((friendId) => emitIfEnabled(friendId, "recipe.shared", {
+			recipeId: normalizedId,
+			recipeName: recipe.name,
+			fromUserId: req.user.id,
+			fromUsername: req.user.username,
+			sharedAt: recipe.savedAt,
+		})));
+	}
+
 	const { userId: _ignoredUserId, ...recipeResponse } = recipe;
 	res.status(201).send({ recipe: recipeResponse });
 });
@@ -437,6 +513,17 @@ app.put("/api/recipes/:id/sharing", requireAuth, async (req, res) => {
 		{ userId: req.user.id, recipeId: String(id) },
 		{ $set: { sharedWith } }
 	);
+
+	const newlySharedWith = sharedWith.filter((friendId) => !(recipe.sharedWith || []).includes(friendId));
+	if (newlySharedWith.length > 0) {
+		await Promise.all(newlySharedWith.map((friendId) => emitIfEnabled(friendId, "recipe.shared", {
+			recipeId: String(id),
+			recipeName: recipe.name,
+			fromUserId: req.user.id,
+			fromUsername: req.user.username,
+			sharedAt: new Date().toISOString(),
+		})));
+	}
 
 	res.send({ message: "Recipe sharing updated" });
 });
@@ -649,6 +736,12 @@ app.post("/api/friends/request", requireAuth, async (req, res) => {
 		friendId: targetUser.id,
 		status: "pending",
 		createdAt: new Date().toISOString()
+	});
+
+	await emitIfEnabled(targetUser.id, "friend.requested", {
+		fromUserId: req.user.id,
+		fromUsername: req.user.username,
+		requestedAt: new Date().toISOString(),
 	});
 
 	res.status(201).send({ message: "Friend request sent" });

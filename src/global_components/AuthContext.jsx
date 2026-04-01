@@ -12,6 +12,11 @@ export const AuthProvider = ({ children }) => {
     const [currentUser, setCurrentUser] = useState(null);
     const [authReady, setAuthReady] = useState(false);
     const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+    const [notificationPreferences, setNotificationPreferences] = useState({
+        recipeShared: true,
+        commentAdded: true,
+        friendRequests: true,
+    });
     const [friendsUnreadCount, setFriendsUnreadCount] = useState(0);
 
     useEffect(() => {
@@ -43,9 +48,15 @@ export const AuthProvider = ({ children }) => {
             try {
                 const settings = await apiRequest("/api/user/settings", { method: "GET" });
                 setNotificationsEnabled(settings.notificationsEnabled !== false);
+                setNotificationPreferences({
+                    recipeShared: settings?.notificationPreferences?.recipeShared !== false,
+                    commentAdded: settings?.notificationPreferences?.commentAdded !== false,
+                    friendRequests: settings?.notificationPreferences?.friendRequests !== false,
+                });
             } catch (error) {
                 console.error("Failed to load notification setting:", error);
                 setNotificationsEnabled(true);
+                setNotificationPreferences({ recipeShared: true, commentAdded: true, friendRequests: true });
             }
         };
 
@@ -62,7 +73,14 @@ export const AuthProvider = ({ children }) => {
             try {
                 const parsed = JSON.parse(event.data || "{}");
                 if (!parsed?.event) return;
-                if (parsed.event === "recipe.comment_added" || parsed.event === "recipe.shared") {
+
+                const canCountEvent = (
+                    (parsed.event === "recipe.comment_added" && notificationPreferences.commentAdded !== false)
+                    || (parsed.event === "recipe.shared" && notificationPreferences.recipeShared !== false)
+                    || (parsed.event === "friend.requested" && notificationPreferences.friendRequests !== false)
+                );
+
+                if (canCountEvent) {
                     setFriendsUnreadCount((prev) => prev + 1);
                 }
             } catch {
@@ -73,7 +91,7 @@ export const AuthProvider = ({ children }) => {
         return () => {
             eventSource.close();
         };
-    }, [authReady, currentUser, notificationsEnabled]);
+    }, [authReady, currentUser, notificationsEnabled, notificationPreferences]);
 
     const register = async(username, email, password) => {
         const user = await apiRequest("/api/auth/register", {
@@ -104,6 +122,7 @@ export const AuthProvider = ({ children }) => {
             setCurrentUser(null);
             setFriendsUnreadCount(0);
             setNotificationsEnabled(true);
+            setNotificationPreferences({ recipeShared: true, commentAdded: true, friendRequests: true });
             console.log("User logged out successfully");
         }
     };
@@ -119,6 +138,8 @@ export const AuthProvider = ({ children }) => {
         logout,
         notificationsEnabled,
         setNotificationsEnabled,
+        notificationPreferences,
+        setNotificationPreferences,
         friendsUnreadCount,
         clearFriendsUnreadCount,
         isAuthenticated: currentUser !== null,

@@ -8,12 +8,22 @@ import {
 import { useAuth } from "../global_components/AuthContext";
 
 export function Settings() {
-  const { authReady, isAuthenticated, setNotificationsEnabled: setGlobalNotificationsEnabled } = useAuth();
+  const {
+    authReady,
+    isAuthenticated,
+    setNotificationsEnabled: setGlobalNotificationsEnabled,
+    setNotificationPreferences: setGlobalNotificationPreferences,
+  } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationPreferences, setNotificationPreferences] = useState({
+    recipeShared: true,
+    commentAdded: true,
+    friendRequests: true,
+  });
   const [defaultAutoShare, setDefaultAutoShare] = useState(false);
   const [friends, setFriends] = useState([]);
   const [selectedFriendIds, setSelectedFriendIds] = useState([]);
@@ -35,8 +45,14 @@ export function Settings() {
 
         const settings = settingsResponse || {};
         const privacyRules = settings.privacyRules || {};
+        const notifications = settings.notificationPreferences || {};
 
         setNotificationsEnabled(settings.notificationsEnabled !== false);
+        setNotificationPreferences({
+          recipeShared: notifications.recipeShared !== false,
+          commentAdded: notifications.commentAdded !== false,
+          friendRequests: notifications.friendRequests !== false,
+        });
         setDefaultAutoShare(Boolean(privacyRules.defaultAutoShare));
         setSelectedFriendIds(
           Array.isArray(privacyRules.autoShareFriendIds)
@@ -67,6 +83,13 @@ export function Settings() {
     );
   };
 
+  const toggleNotificationPreference = (key) => {
+    setNotificationPreferences((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
   const handleSave = async () => {
     try {
       setSaving(true);
@@ -75,6 +98,7 @@ export function Settings() {
 
       await updateUserSettings({
         notificationsEnabled,
+        notificationPreferences,
         privacyRules: {
           defaultAutoShare,
           autoShareFriendIds: selectedFriendIds,
@@ -82,6 +106,7 @@ export function Settings() {
       });
 
       setGlobalNotificationsEnabled(notificationsEnabled);
+      setGlobalNotificationPreferences(notificationPreferences);
 
       setSuccess("Settings saved");
     } catch (saveError) {
@@ -107,6 +132,42 @@ export function Settings() {
               />{" "}
               Enable realtime websocket notifications
             </label>
+
+            <ul className="api-results" aria-label="Notification event preferences" style={{ marginTop: "0.75rem" }}>
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences.recipeShared}
+                    onChange={() => toggleNotificationPreference("recipeShared")}
+                    disabled={!notificationsEnabled}
+                  />{" "}
+                  Notify when friends share recipes with me
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences.commentAdded}
+                    onChange={() => toggleNotificationPreference("commentAdded")}
+                    disabled={!notificationsEnabled}
+                  />{" "}
+                  Notify on new comments in shared recipes
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences.friendRequests}
+                    onChange={() => toggleNotificationPreference("friendRequests")}
+                    disabled={!notificationsEnabled}
+                  />{" "}
+                  Notify on incoming friend requests
+                </label>
+              </li>
+            </ul>
           </section>
 
           <section className="placeholder-card" aria-labelledby="privacy-settings-title">
