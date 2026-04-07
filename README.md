@@ -176,8 +176,8 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] **Backend listens for WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **WebSocket data displayed** - I did not complete this part of the deliverable.
-- [ ] **Application is fully functional** - I did not complete this part of the deliverable.
+- [x] **Backend listens for WebSocket connection** - The Express HTTP server handles WebSocket upgrade requests using the `ws` library. Authentication is performed by parsing the auth cookie from the upgrade headers and validating it against MongoDB sessions before accepting the connection.
+- [x] **Frontend makes WebSocket connection** - `AuthContext.jsx` opens a `new WebSocket()` connection to `ws(s)://<host>/ws` when the user is authenticated and notifications are enabled. The connection automatically closes on logout or component unmount.
+- [x] **Data sent over WebSocket connection** - The backend sends real-time notification messages (recipe shared, comment added, friend request) over WebSocket to the recipient. The server also echoes client messages and sends a welcome message on connection. Keep-alive pings are sent every 30 seconds.
+- [x] **WebSocket data displayed in the application interface** - Incoming WebSocket messages trigger transient notification banners at the top of the viewport (via `NotificationBanner` component) and increment the unread friends badge count in the sidebar.
+- [x] **Application is fully functional** - All features work end-to-end: recipe CRUD with sharing, friend management with search/accept/reject, threaded comments via slide-out panel, AI recipe assistant, meal planner with calendar, pantry tracking, and real-time WebSocket notifications. No mocks or placeholders remain.

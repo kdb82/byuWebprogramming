@@ -136,49 +136,6 @@ export function Pantry() {
                     <h2>My Pantry</h2>
                     <p className="pantry-description">Track the ingredients you have at home. This helps us find recipes you can make with what you already own.</p>
 
-                    {/* <section aria-labelledby="ws-title" className="placeholder-card">
-                        <h3 id="ws-title">Live updates (WebSocket placeholder)</h3>
-                        <p className="muted">
-                            Planned: use WebSockets for real-time pantry updates (multi-device
-                            sync, friend collaboration, and notifications).
-                        </p>
-                        <p className="muted">
-                            Endpoint placeholder:
-                            <code id="wsUrlText">wss://your-domain/ws</code>
-                        </p>
-                        <p id="wsStatus" className="muted" role="status" aria-live="polite">
-                            Not connected (placeholder).
-                        </p>
-
-                        <div className="inline-form">
-                            <button id="wsConnectBtn" type="button">Connect</button>
-                            <button id="wsDisconnectBtn" type="button" disabled>
-                                Disconnect
-                            </button>
-                        </div>
-
-                        <div className="inline-form">
-                            <label htmlFor="wsMessage">Send message</label>
-                            <input
-                                id="wsMessage"
-                                type="text"
-                                placeholder='Example: {"type":"pantry:add","item":"apples"}'
-                            />
-                            <button id="wsSendBtn" type="button" disabled>Send</button>
-                        </div>
-
-                        <ul id="wsLog" className="api-results" aria-label="WebSocket message log">
-                            <li>
-                                <strong>Mock:</strong> Connected users: 2
-                                <span className="muted"> (placeholder message)</span>
-                            </li>
-                            <li>
-                                <strong>Mock:</strong> Pantry updated: added “milk”
-                                <span className="muted"> (placeholder message)</span>
-                            </li>
-                        </ul>
-                    </section> */}
-
                     {/* Category Management */}
                     <section className="pantry-category" style={{ background: 'var(--color-body-bg)' }}>
                         <details>

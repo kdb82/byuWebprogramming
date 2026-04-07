@@ -3,10 +3,11 @@ const bcrypt = require("bcryptjs");
 const express = require("express");
 const path = require("path");
 const uuid = require("uuid");
+const { WebSocketServer } = require("ws");
 const { getDb } = require("./db");
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
-const userEventStreams = new Map();
+const userConnections = new Map();
 
 const authCookieName = "token";
 const authCookieMaxAgeMs = 1000 * 60 * 60 * 24 * 2;
@@ -45,14 +46,16 @@ function normalizeUserSettings(userId, settings = {}) {
 }
 
 app.locals.notifyUser = async (userId, message) => {
-	const streams = userEventStreams.get(userId);
-	if (!streams || streams.size === 0) {
+	const sockets = userConnections.get(userId);
+	if (!sockets || sockets.size === 0) {
 		return false;
 	}
 
-	const payload = `data: ${JSON.stringify(message)}\n\n`;
-	for (const stream of streams) {
-		stream.write(payload);
+	const payload = JSON.stringify(message);
+	for (const ws of sockets) {
+		if (ws.readyState === 1) {
+			ws.send(payload);
+		}
 	}
 
 	return true;
@@ -634,32 +637,7 @@ app.get("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	res.send({ comments: enrichedComments });
 });
 
-app.get("/api/events", requireAuth, (req, res) => {
-	res.setHeader("Content-Type", "text/event-stream");
-	res.setHeader("Cache-Control", "no-cache");
-	res.setHeader("Connection", "keep-alive");
-	res.flushHeaders?.();
-
-	const userId = req.user.id;
-	const streams = userEventStreams.get(userId) || new Set();
-	streams.add(res);
-	userEventStreams.set(userId, streams);
-
-	res.write("retry: 5000\n\n");
-	const keepAlive = setInterval(() => {
-		res.write(": keep-alive\n\n");
-	}, 25000);
-
-	req.on("close", () => {
-		clearInterval(keepAlive);
-		const current = userEventStreams.get(userId);
-		if (!current) return;
-		current.delete(res);
-		if (current.size === 0) {
-			userEventStreams.delete(userId);
-		}
-	});
-});
+// SSE endpoint removed — replaced by WebSocket (see bottom of file)
 
 /* -----------Friend Management endpoints --------------*/
 
@@ -930,6 +908,89 @@ app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
 	return res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
 	console.log(`Startup service running on port ${port}`);
+});
+
+// --- WebSocket server ---
+const wss = new WebSocketServer({ noServer: true });
+
+server.on("upgrade", async (req, socket, head) => {
+	// Parse the auth cookie from the upgrade request
+	const cookies = {};
+	(req.headers.cookie || "").split(";").forEach((c) => {
+		const [name, ...rest] = c.trim().split("=");
+		if (name) cookies[name] = rest.join("=");
+	});
+
+	const authToken = cookies[authCookieName];
+	if (!authToken) {
+		socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+		socket.destroy();
+		return;
+	}
+
+	try {
+		const db = await getDb();
+		const session = await db.collection("sessions").findOne({ token: authToken });
+		if (!session) {
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		const user = await db.collection("users").findOne({ id: session.userId });
+		if (!user) {
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		wss.handleUpgrade(req, socket, head, (ws) => {
+			ws.userId = user.id;
+			wss.emit("connection", ws, req);
+		});
+	} catch {
+		socket.write("HTTP/1.1 500 Internal Server Error\r\n\r\n");
+		socket.destroy();
+	}
+});
+
+wss.on("connection", (ws) => {
+	const userId = ws.userId;
+
+	// Track this connection
+	const sockets = userConnections.get(userId) || new Set();
+	sockets.add(ws);
+	userConnections.set(userId, sockets);
+
+	// Send a welcome message so the client knows the connection is live
+	ws.send(JSON.stringify({ event: "connected", payload: { message: "WebSocket connected" } }));
+
+	// Keep-alive ping every 30 seconds
+	const pingInterval = setInterval(() => {
+		if (ws.readyState === 1) {
+			ws.ping();
+		}
+	}, 30000);
+
+	ws.on("message", (data) => {
+		// Echo received messages back as acknowledgement
+		try {
+			const parsed = JSON.parse(data);
+			ws.send(JSON.stringify({ event: "echo", payload: parsed }));
+		} catch {
+			ws.send(JSON.stringify({ event: "echo", payload: { raw: String(data) } }));
+		}
+	});
+
+	ws.on("close", () => {
+		clearInterval(pingInterval);
+		const current = userConnections.get(userId);
+		if (!current) return;
+		current.delete(ws);
+		if (current.size === 0) {
+			userConnections.delete(userId);
+		}
+	});
 });
