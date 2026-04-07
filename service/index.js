@@ -579,6 +579,7 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 		recipeId: String(id),
 		commentId: String(result.insertedId),
 		fromUserId: req.user.id,
+		recipeOwnerId: recipe.userId,
 	};
 
 	// Notify the owner if the commenter is not the owner

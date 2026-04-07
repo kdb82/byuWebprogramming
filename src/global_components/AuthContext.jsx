@@ -20,6 +20,7 @@ export const AuthProvider = ({ children }) => {
     const [friendsUnreadCount, setFriendsUnreadCount] = useState(0);
     const [recipesUnreadCount, setRecipesUnreadCount] = useState(0);
     const [commentedRecipeCounts, setCommentedRecipeCounts] = useState({});
+    const [friendCommentedCounts, setFriendCommentedCounts] = useState({});
     const [bannerNotifications, setBannerNotifications] = useState([]);
     const bannerTimers = useRef(new Map());
 
@@ -92,12 +93,22 @@ export const AuthProvider = ({ children }) => {
 
                 if (canCountEvent) {
                     if (parsed.event === "recipe.comment_added") {
-                        setRecipesUnreadCount((prev) => prev + 1);
-                        if (parsed.payload?.recipeId) {
-                            setCommentedRecipeCounts((prev) => ({
-                                ...prev,
-                                [parsed.payload.recipeId]: (prev[parsed.payload.recipeId] || 0) + 1,
-                            }));
+                        const rid = parsed.payload?.recipeId;
+                        const isOwner = parsed.payload?.recipeOwnerId === currentUser?.id;
+                        if (isOwner) {
+                            setRecipesUnreadCount((prev) => prev + 1);
+                            if (rid) {
+                                setCommentedRecipeCounts((prev) => ({
+                                    ...prev, [rid]: (prev[rid] || 0) + 1,
+                                }));
+                            }
+                        } else {
+                            setFriendsUnreadCount((prev) => prev + 1);
+                            if (rid) {
+                                setFriendCommentedCounts((prev) => ({
+                                    ...prev, [rid]: (prev[rid] || 0) + 1,
+                                }));
+                            }
                         }
                     } else {
                         setFriendsUnreadCount((prev) => prev + 1);
@@ -137,6 +148,7 @@ export const AuthProvider = ({ children }) => {
         setFriendsUnreadCount(0);
         setRecipesUnreadCount(0);
         setCommentedRecipeCounts({});
+        setFriendCommentedCounts({});
         console.log("User registered successfully");
         return true;
     };
@@ -150,6 +162,7 @@ export const AuthProvider = ({ children }) => {
         setFriendsUnreadCount(0);
         setRecipesUnreadCount(0);
         setCommentedRecipeCounts({});
+        setFriendCommentedCounts({});
         console.log("User logged in successfully");
         return true;
     };
@@ -162,6 +175,7 @@ export const AuthProvider = ({ children }) => {
             setFriendsUnreadCount(0);
             setRecipesUnreadCount(0);
             setCommentedRecipeCounts({});
+            setFriendCommentedCounts({});
             setNotificationsEnabled(true);
             setNotificationPreferences({ recipeShared: true, commentAdded: true, friendRequests: true });
             console.log("User logged out successfully");
@@ -181,6 +195,18 @@ export const AuthProvider = ({ children }) => {
             const count = prev[recipeId] || 0;
             if (count > 0) {
                 setRecipesUnreadCount((c) => Math.max(0, c - count));
+            }
+            const next = { ...prev };
+            delete next[recipeId];
+            return next;
+        });
+    }, []);
+
+    const clearFriendCommentedRecipeId = useCallback((recipeId) => {
+        setFriendCommentedCounts((prev) => {
+            const count = prev[recipeId] || 0;
+            if (count > 0) {
+                setFriendsUnreadCount((c) => Math.max(0, c - count));
             }
             const next = { ...prev };
             delete next[recipeId];
@@ -212,6 +238,8 @@ export const AuthProvider = ({ children }) => {
         clearRecipesUnreadCount,
         commentedRecipeCounts,
         clearCommentedRecipeId,
+        friendCommentedCounts,
+        clearFriendCommentedRecipeId,
         bannerNotifications,
         dismissNotification,
         isAuthenticated: currentUser !== null,

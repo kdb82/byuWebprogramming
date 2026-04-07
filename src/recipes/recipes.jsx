@@ -329,7 +329,7 @@ export function FriendsRecipes() {
     const [loadingByFriend, setLoadingByFriend] = useState({});
     const [pantryItems, setPantryItems] = useState([]);
     const [commentOpenRecipeId, setCommentOpenRecipeId] = useState(null);
-    const { authReady, isAuthenticated, currentUser, clearFriendsUnreadCount } = useAuth();
+    const { authReady, isAuthenticated, currentUser, friendCommentedCounts, clearFriendCommentedRecipeId } = useAuth();
     const {
         shoppingListMessage,
         setShoppingListMessage,
@@ -340,10 +340,7 @@ export function FriendsRecipes() {
         closeDaySelector,
     } = useRecipeActions();
 
-    useEffect(() => {
-        if (!authReady || !isAuthenticated) return;
-        clearFriendsUnreadCount();
-    }, [authReady, isAuthenticated, clearFriendsUnreadCount]);
+
 
     useEffect(() => {
         if (!authReady || !isAuthenticated) {
@@ -568,6 +565,11 @@ export function FriendsRecipes() {
                                                                 data-bs-target={`#recipeModal-${recipe.recipeId}`}
                                                             >
                                                                 <article className="recipe-card">
+                                                                    {friendCommentedCounts[recipe.recipeId] > 0 && (
+                                                                        <span className="recipe-comment-badge">
+                                                                            <i className="bi bi-chat-dots-fill"></i> New Comment
+                                                                        </span>
+                                                                    )}
                                                                     <h4>{recipe.name}</h4>
                                                                     <p className="recipe-meta">Shared by {friend.username}</p>
                                                                     <p className="recipe-description">{recipe.description || "No description"}</p>
@@ -582,9 +584,15 @@ export function FriendsRecipes() {
                                                                 <button
                                                                     type="button"
                                                                     className="btn-card-action"
-                                                                    onClick={() => setCommentOpenRecipeId(recipe.recipeId)}
+                                                                    onClick={() => {
+                                                                        clearFriendCommentedRecipeId(recipe.recipeId);
+                                                                        setCommentOpenRecipeId(recipe.recipeId);
+                                                                    }}
                                                                 >
                                                                     <i className="bi bi-chat-dots"></i> Comments
+                                                                    {friendCommentedCounts[recipe.recipeId] > 0 && (
+                                                                        <span className="action-badge">{friendCommentedCounts[recipe.recipeId]}</span>
+                                                                    )}
                                                                 </button>
                                                                 <button
                                                                     type="button"
