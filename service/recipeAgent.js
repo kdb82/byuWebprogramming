@@ -10,8 +10,8 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const SITE_NAME = 'PantryPal';
 const SITE_URL = 'https://startup.pantrypal.click';
 const MAX_TOOL_ROUNDS = 6;
-const DEFAULT_PRIMARY_MODEL = 'google/gemini-2.5-flash-lite';
-const DEFAULT_FALLBACK_MODELS = ['openrouter/auto', 'google/gemini-2.5-flash', 'openai/gpt-5-nano'];
+const DEFAULT_PRIMARY_MODEL = 'openai/gpt-5-nano';
+const DEFAULT_FALLBACK_MODELS = ['openrouter/auto', 'google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite'];
 
 function buildApiTools(tools) {
   return tools
