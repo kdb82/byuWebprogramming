@@ -329,7 +329,7 @@ export function FriendsRecipes() {
     const [loadingByFriend, setLoadingByFriend] = useState({});
     const [pantryItems, setPantryItems] = useState([]);
     const [commentOpenRecipeId, setCommentOpenRecipeId] = useState(null);
-    const { authReady, isAuthenticated, currentUser, friendCommentedCounts, clearFriendCommentedRecipeId } = useAuth();
+    const { authReady, isAuthenticated, currentUser, friendCommentedCounts, clearFriendCommentedRecipeId, sharedByFriendCounts, clearSharedByFriend } = useAuth();
     const {
         shoppingListMessage,
         setShoppingListMessage,
@@ -484,6 +484,9 @@ export function FriendsRecipes() {
     const handleAccordionSelect = (eventKey) => {
         if (eventKey) {
             loadFriendRecipes(eventKey);
+            if (sharedByFriendCounts[eventKey] > 0) {
+                clearSharedByFriend(eventKey);
+            }
         }
     };
 
@@ -548,6 +551,11 @@ export function FriendsRecipes() {
                                     <Accordion.Item eventKey={friend.id} key={friend.id}>
                                         <Accordion.Header>
                                             <span className="friend-accordion-name">{friend.username}</span>
+                                            {sharedByFriendCounts[friend.id] > 0 && (
+                                                <span className="action-badge" style={{ marginLeft: "0.5rem" }}>
+                                                    {sharedByFriendCounts[friend.id]}
+                                                </span>
+                                            )}
                                         </Accordion.Header>
                                         <Accordion.Body>
                                             {isLoading ? (

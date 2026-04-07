@@ -299,6 +299,17 @@ app.delete("/api/notifications/:recipeId", requireAuth, async (req, res) => {
 	res.send({ ok: true });
 });
 
+app.delete("/api/notifications/shared/:friendId", requireAuth, async (req, res) => {
+	const { friendId } = req.params;
+	const db = await getDb();
+	await db.collection("pending_notifications").deleteMany({
+		userId: req.user.id,
+		event: "recipe.shared",
+		"payload.fromUserId": friendId,
+	});
+	res.send({ ok: true });
+});
+
 app.put("/api/user/settings", requireAuth, async (req, res) => {
 	const { privacyRules, notificationsEnabled, notificationPreferences } = req.body || {};
 	if (privacyRules && (!privacyRules || typeof privacyRules !== "object" || !Array.isArray(privacyRules.autoShareFriendIds))) {
@@ -579,12 +590,30 @@ app.put("/api/recipes/:id/sharing", requireAuth, async (req, res) => {
 app.get("/api/friends/:friendId/recipes", requireAuth, async (req, res) => {
 	const { friendId } = req.params;
 	const db = await getDb();
+
+	// Get the viewer's own recipe IDs so we can filter out duplicates
+	const ownRecipes = await db.collection("recipes")
+		.find({ userId: req.user.id }, { projection: { recipeId: 1, sourceRecipeId: 1 } })
+		.toArray();
+	const ownRecipeIds = new Set(ownRecipes.map((r) => r.recipeId));
+	const ownSourceIds = new Set(ownRecipes.map((r) => r.sourceRecipeId).filter(Boolean));
+
 	const recipes = await db
 		.collection("recipes")
 		.find({ userId: friendId, sharedWith: req.user.id })
 		.project({ _id: 0, userId: 0 })
 		.toArray();
-	res.send(recipes);
+
+	// Filter out recipes that are copies of ones the viewer owns (or vice versa)
+	const filtered = recipes.filter((r) => {
+		// If the viewer owns the original this was copied from
+		if (r.sourceRecipeId && ownRecipeIds.has(r.sourceRecipeId)) return false;
+		// If the viewer already saved a copy of this recipe
+		if (ownSourceIds.has(r.recipeId)) return false;
+		return true;
+	});
+
+	res.send(filtered);
 });
 
 app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {

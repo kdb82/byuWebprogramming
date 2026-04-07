@@ -21,6 +21,7 @@ export const AuthProvider = ({ children }) => {
     const [recipesUnreadCount, setRecipesUnreadCount] = useState(0);
     const [commentedRecipeCounts, setCommentedRecipeCounts] = useState({});
     const [friendCommentedCounts, setFriendCommentedCounts] = useState({});
+    const [sharedByFriendCounts, setSharedByFriendCounts] = useState({});
     const [bannerNotifications, setBannerNotifications] = useState([]);
     const bannerTimers = useRef(new Map());
 
@@ -74,6 +75,7 @@ export const AuthProvider = ({ children }) => {
                 let fCount = 0;
                 const rCounts = {};
                 const fCounts = {};
+                const sharedCounts = {};
 
                 for (const n of pending) {
                     if (n.event === "recipe.comment_added") {
@@ -88,6 +90,9 @@ export const AuthProvider = ({ children }) => {
                         }
                     } else if (n.event === "recipe.shared" || n.event === "friend.requested") {
                         fCount++;
+                        if (n.event === "recipe.shared" && n.payload?.fromUserId) {
+                            sharedCounts[n.payload.fromUserId] = (sharedCounts[n.payload.fromUserId] || 0) + 1;
+                        }
                     }
                 }
 
@@ -107,6 +112,15 @@ export const AuthProvider = ({ children }) => {
                         const next = { ...prev };
                         for (const [rid, c] of Object.entries(fCounts)) {
                             next[rid] = (next[rid] || 0) + c;
+                        }
+                        return next;
+                    });
+                }
+                if (Object.keys(sharedCounts).length > 0) {
+                    setSharedByFriendCounts((prev) => {
+                        const next = { ...prev };
+                        for (const [fid, c] of Object.entries(sharedCounts)) {
+                            next[fid] = (next[fid] || 0) + c;
                         }
                         return next;
                     });
@@ -164,6 +178,12 @@ export const AuthProvider = ({ children }) => {
                         }
                     } else {
                         setFriendsUnreadCount((prev) => prev + 1);
+                        if (parsed.event === "recipe.shared" && parsed.payload?.fromUserId) {
+                            setSharedByFriendCounts((prev) => ({
+                                ...prev,
+                                [parsed.payload.fromUserId]: (prev[parsed.payload.fromUserId] || 0) + 1,
+                            }));
+                        }
                     }
 
                     const messageMap = {
@@ -201,6 +221,7 @@ export const AuthProvider = ({ children }) => {
         setRecipesUnreadCount(0);
         setCommentedRecipeCounts({});
         setFriendCommentedCounts({});
+        setSharedByFriendCounts({});
         console.log("User registered successfully");
         return true;
     };
@@ -215,6 +236,7 @@ export const AuthProvider = ({ children }) => {
         setRecipesUnreadCount(0);
         setCommentedRecipeCounts({});
         setFriendCommentedCounts({});
+        setSharedByFriendCounts({});
         console.log("User logged in successfully");
         return true;
     };
@@ -228,6 +250,7 @@ export const AuthProvider = ({ children }) => {
             setRecipesUnreadCount(0);
             setCommentedRecipeCounts({});
             setFriendCommentedCounts({});
+            setSharedByFriendCounts({});
             setNotificationsEnabled(true);
             setNotificationPreferences({ recipeShared: true, commentAdded: true, friendRequests: true });
             console.log("User logged out successfully");
@@ -268,6 +291,19 @@ export const AuthProvider = ({ children }) => {
         apiRequest(`/api/notifications/${encodeURIComponent(recipeId)}`, { method: "DELETE" }).catch(() => {});
     }, []);
 
+    const clearSharedByFriend = useCallback((friendId) => {
+        setSharedByFriendCounts((prev) => {
+            const count = prev[friendId] || 0;
+            if (count > 0) {
+                setFriendsUnreadCount((c) => Math.max(0, c - count));
+            }
+            const next = { ...prev };
+            delete next[friendId];
+            return next;
+        });
+        apiRequest(`/api/notifications/shared/${encodeURIComponent(friendId)}`, { method: "DELETE" }).catch(() => {});
+    }, []);
+
     const dismissNotification = useCallback((id) => {
         setBannerNotifications((prev) => prev.filter((n) => n.id !== id));
         const timer = bannerTimers.current.get(id);
@@ -294,6 +330,8 @@ export const AuthProvider = ({ children }) => {
         clearCommentedRecipeId,
         friendCommentedCounts,
         clearFriendCommentedRecipeId,
+        sharedByFriendCounts,
+        clearSharedByFriend,
         bannerNotifications,
         dismissNotification,
         isAuthenticated: currentUser !== null,
