@@ -559,7 +559,7 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 			{ userId: req.user.id },
 			{ sharedWith: req.user.id },
 		],
-	}, { projection: { userId: 1 } });
+	}, { projection: { userId: 1, sharedWith: 1 } });
 
 	if (!recipe) {
 		return res.status(404).send({ message: "Recipe not found or access denied" });
@@ -575,14 +575,22 @@ app.post("/api/recipes/:id/comments", requireAuth, async (req, res) => {
 	};
 
 	const result = await db.collection("comments").insertOne(comment);
+	const notifyPayload = {
+		recipeId: String(id),
+		commentId: String(result.insertedId),
+		fromUserId: req.user.id,
+	};
+
+	// Notify the owner if the commenter is not the owner
 	let notifyOwner = false;
 	if (recipe?.userId && recipe.userId !== req.user.id) {
-		notifyOwner = await emitIfEnabled(recipe.userId, "recipe.comment_added", {
-			recipeId: String(id),
-			commentId: String(result.insertedId),
-			fromUserId: req.user.id,
-		});
+		notifyOwner = await emitIfEnabled(recipe.userId, "recipe.comment_added", notifyPayload);
 	}
+
+	// Notify shared friends (excluding the commenter and the owner who was already notified)
+	const sharedWith = Array.isArray(recipe.sharedWith) ? recipe.sharedWith : [];
+	const friendsToNotify = sharedWith.filter((fid) => fid !== req.user.id && fid !== recipe.userId);
+	await Promise.all(friendsToNotify.map((fid) => emitIfEnabled(fid, "recipe.comment_added", notifyPayload)));
 
 	res.status(201).send({ comment: { ...comment, _id: result.insertedId }, notifyOwner });
 });

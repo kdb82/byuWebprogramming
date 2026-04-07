@@ -11,7 +11,7 @@ const SITE_NAME = 'PantryPal';
 const SITE_URL = 'https://startup.pantrypal.click';
 const MAX_TOOL_ROUNDS = 6;
 const DEFAULT_PRIMARY_MODEL = 'google/gemini-2.5-flash-lite';
-const DEFAULT_FALLBACK_MODELS = ['google/gemini-2.5-flash', 'openai/gpt-5-nano'];
+const DEFAULT_FALLBACK_MODELS = ['openrouter/auto', 'google/gemini-2.5-flash', 'openai/gpt-5-nano'];
 
 function buildApiTools(tools) {
   return tools
@@ -60,7 +60,7 @@ function isLowQualityResponse(text) {
  * @param {string} [config.apiKey] - OpenRouter API key
  * @param {string} [config.proxyUrl] - Backend proxy URL for AI requests
  * @param {string} [config.model='google/gemini-2.5-flash-lite'] - Primary model to use
- * @param {Array<string>} [config.fallbackModels=['openrouter/auto','openai/gpt-5-nano']] - Fallback models for harder prompts when output quality dips
+ * @param {Array<string>} [config.fallbackModels=['openrouter/auto','google/gemini-2.5-flash','openai/gpt-5-nano']] - Fallback models for harder prompts when output quality dips
  * @param {Array} [config.tools=[]] - Tools the AI can use
  * @returns {Object} Agent instance with methods to interact with AI
  */
