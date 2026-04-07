@@ -174,7 +174,6 @@ export const AuthProvider = ({ children }) => {
 
     const clearRecipesUnreadCount = () => {
         setRecipesUnreadCount(0);
-        setCommentedRecipeCounts({});
     };
 
     const clearCommentedRecipeId = useCallback((recipeId) => {
