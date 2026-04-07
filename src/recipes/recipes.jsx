@@ -27,7 +27,7 @@ export function Recipes() {
     const [selectedRecipeForSharing, setSelectedRecipeForSharing] = useState(null);
     const [isSavingShareSelection, setIsSavingShareSelection] = useState(false);
     const [commentOpenRecipeId, setCommentOpenRecipeId] = useState(null);
-    const { authReady, isAuthenticated, commentedRecipeIds, clearRecipesUnreadCount, clearCommentedRecipeId } = useAuth();
+    const { authReady, isAuthenticated, commentedRecipeCounts, clearRecipesUnreadCount, clearCommentedRecipeId } = useAuth();
     const {
         shoppingListMessage,
         setShoppingListMessage,
@@ -169,7 +169,7 @@ export function Recipes() {
                                             data-bs-target={`#recipeModal-${recipe.recipeId}`}
                                         >
                                             <article className="recipe-card">
-                                                {commentedRecipeIds.includes(recipe.recipeId) && (
+                                                {commentedRecipeCounts[recipe.recipeId] > 0 && (
                                                     <span className="recipe-comment-badge">
                                                         <i className="bi bi-chat-dots-fill"></i> New Comment
                                                     </span>
@@ -196,6 +196,9 @@ export function Recipes() {
                                                 }}
                                             >
                                                 <i className="bi bi-chat-dots"></i> Comments
+                                                {commentedRecipeCounts[recipe.recipeId] > 0 && (
+                                                    <span className="action-badge">{commentedRecipeCounts[recipe.recipeId]}</span>
+                                                )}
                                             </button>
                                             <button
                                                 type="button"
