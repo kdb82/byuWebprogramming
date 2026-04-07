@@ -28,7 +28,7 @@ export function Sidebar() {
 
     const navItems = [
         { to: "/pantry", icon: "bi-house-door-fill", label: "Home" },
-        { to: "/recipes", icon: "bi-journal-richtext", label: "Recipes" },
+        { to: "/recipes", icon: "bi-journal-richtext", label: "Recipes", end: true },
         {
             to: "/recipes/friends",
             icon: "bi-people-fill",
@@ -43,7 +43,7 @@ export function Sidebar() {
         return (
             <nav className="mobile-footer-nav" aria-label="Primary">
                 {navItems.map((item) => (
-                    <NavLink key={item.to} to={item.to} className="mobile-nav-item" end={item.to === "/pantry"}>
+                    <NavLink key={item.to} to={item.to} className="mobile-nav-item" end={item.end}>
                         <i className={`bi ${item.icon}`}></i>
                         {item.badge ? (
                             <span className="sidebar-badge">{item.badge}</span>
@@ -85,7 +85,7 @@ export function Sidebar() {
                 <ul className="sidebar-nav-list">
                     {navItems.map((item) => (
                         <li key={item.to}>
-                            <NavLink to={item.to} className="sidebar-nav-link" end={item.to === "/pantry"}>
+                            <NavLink to={item.to} className="sidebar-nav-link" end={item.end}>
                                 <i className={`bi ${item.icon}`}></i>
                                 <span>{item.label}</span>
                                 {item.badge ? (
