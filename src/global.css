@@ -48,8 +48,24 @@ h1 {
 
 .app {
 	min-height: 100vh;
-	display: grid;
-	grid-template-rows: auto 1fr auto;
+}
+
+.app-with-sidebar .app-main {
+	margin-left: 250px;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.app-with-sidebar .app-main > .app-footer {
+	margin-top: auto;
+}
+
+@media (max-width: 767px) {
+	.app-with-sidebar .app-main {
+		margin-left: 0;
+		padding-bottom: 64px;
+	}
 }
 
 img {
@@ -57,21 +73,7 @@ img {
 	max-width: 100%;
 }
 
-header {
-	background-color: var(--color-primary);
-	border-bottom: 1px solid #e5e7eb;
-	padding: var(--space-sm) var(--space-md) var(--space-md);
-}
-
-.nav-list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-
-	display: flex;
-	gap: var(--space-md);
-	flex-wrap: wrap;
-}
+/* Legacy header removed — sidebar handles navigation */
 
 .checkbox-text {
 	margin-right: var(--space-sm);
@@ -84,21 +86,7 @@ nav a {
 	font-weight: 500;
 }
 
-.friends-badge {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 1.2rem;
-	height: 1.2rem;
-	margin-left: 0.35rem;
-	padding: 0 0.35rem;
-	border-radius: 999px;
-	background: #c94259;
-	color: #fff;
-	font-size: 0.75rem;
-	font-weight: 700;
-	line-height: 1;
-}
+/* Badge styles now in Sidebar.css */
 
 nav a:hover {
 	color: var(--color-secondary);
@@ -131,10 +119,7 @@ main {
 	align-items: center;
 }
 
-header h1 {
-	margin: 0;
-	font-size: 1.25rem;
-}
+/* Header h1 removed — brand in sidebar */
 
 form {
 	width: 100%;
@@ -213,29 +198,13 @@ select {
 	cursor: pointer;
 }
 
-.logout-button {
-	background: var(--color-secondary);
-	border-radius: var(--radius);
-	border: 1px solid var(--color-secondary);
-	color: white;
-}
-
-.logout-button:hover {
-	background: transparent;
-	color: var(--color-secondary);
-}
+/* Logout button now in Sidebar.css */
 
 .form-actions button:hover {
 	opacity: 0.85;
 }
 
-header .container {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-md);
-	flex-wrap: wrap;
-}
+/* Header container removed — sidebar layout */
 
 [hidden] {
 	display: none !important;
@@ -379,17 +348,32 @@ nav a[aria-current="page"] {
 }
 
 @media (max-width: 768px) {
-	header .container {
-		flex-direction: column;
-		align-items: flex-start;
-	}
-
 	footer .container {
 		flex-direction: column;
 		align-items: flex-start;
 	}
+}
 
-	.nav-list {
-		gap: var(--space-sm);
-	}
+/* Overlay utilities for modals/selectors */
+.overlay-backdrop {
+	position: fixed;
+	inset: 0;
+	background-color: rgba(0, 0, 0, 0.5);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 1060;
+}
+
+.overlay-content {
+	background-color: white;
+	border-radius: var(--radius);
+	padding: var(--space-lg);
+	width: 100%;
+	max-width: 520px;
+	box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.overlay-narrow {
+	max-width: 400px;
 }

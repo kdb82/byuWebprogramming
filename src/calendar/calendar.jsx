@@ -180,8 +180,7 @@ export function Calendar() {
                             <button type="button" aria-label="View next week" onClick={handleNextWeek}>Next →</button>
                         </div>
                     </section>
-                    <section aria-labelledby="week-grid-title">
-                        <h2 id="week-grid-title">Weekly Grid:</h2>
+                    <section aria-labelledby="calendar-title">
                         <table className="meal-calendar">
                             <thead>
                                 <tr>
@@ -203,32 +202,31 @@ export function Calendar() {
                                         return (
                                             <td key={day} data-day={day}>
                                                 <div className="meal-cell">
-                                                    <strong>Saved Recipes:</strong>
                                                     {dayRecipes.length > 0 ? (
-                                                        <ul style={{ listStyle: "none", padding: 0, margin: "var(--space-sm) 0" }}>
+                                                        <ul className="meal-cell-list">
                                                             {dayRecipes.map(recipe => (
-                                                                <li key={recipe.id} style={{ marginBottom: "var(--space-xs)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                                                <li key={recipe.id} className="meal-cell-recipe">
                                                                     <span>{recipe.name}</span>
-                                                                    <button 
+                                                                    <button
+                                                                        className="meal-cell-remove"
                                                                         onClick={() => handleRemoveRecipeFromDay(day, recipe.id)}
-                                                                        style={{ marginLeft: "var(--space-xs)", fontSize: "0.7rem", padding: "2px 6px" }}
                                                                     >
-                                                                        Remove
+                                                                        &times;
                                                                     </button>
                                                                 </li>
                                                             ))}
                                                         </ul>
                                                     ) : (
-                                                        <p className="muted" style={{ margin: "var(--space-xs) 0" }}>No recipes scheduled</p>
+                                                        <p className="muted meal-cell-empty">No recipes</p>
                                                     )}
-                                                    <button 
+                                                    <button
+                                                        className="meal-cell-add"
                                                         onClick={() => {
                                                             setSelectedDay(day);
                                                             setShowAddRecipeModal(true);
                                                         }}
-                                                        style={{ fontSize: "0.8rem", marginTop: "var(--space-xs)" }}
                                                     >
-                                                        + Add Recipe
+                                                        + Add
                                                     </button>
                                                 </div>
                                             </td>
@@ -290,77 +288,26 @@ export function Calendar() {
                 </div>
 
                 {showAddRecipeModal && (
-                    <div
-                        style={{
-                            position: "fixed",
-                            inset: 0,
-                            backgroundColor: "rgba(0, 0, 0, 0.5)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            zIndex: 1000,
-                        }}
-                        onClick={() => setShowAddRecipeModal(false)}
-                    >
-                        <div
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                                backgroundColor: "white",
-                                borderRadius: "var(--radius-md)",
-                                padding: "var(--space-lg)",
-                                maxWidth: "400px",
-                                maxHeight: "80vh",
-                                overflowY: "auto",
-                                boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
-                            }}
-                        >
-                            <h3 style={{ marginTop: 0 }}>Select Recipe for {selectedDay}</h3>
-                            <div style={{ marginBottom: "var(--space-md)" }}>
+                    <div className="overlay-backdrop" onClick={() => setShowAddRecipeModal(false)}>
+                        <div className="overlay-content overlay-narrow" onClick={(e) => e.stopPropagation()}>
+                            <h3 className="overlay-title">Add recipe to <span className="text-capitalize">{selectedDay}</span></h3>
+                            <div className="recipe-picker-list">
                                 {savedRecipes.length > 0 ? (
                                     savedRecipes.map((recipe) => (
-                                        <div
+                                        <button
                                             key={recipe.recipeId}
-                                            style={{
-                                                padding: "var(--space-sm)",
-                                                borderBottom: "1px solid #e5e7eb",
-                                            }}
+                                            className="recipe-picker-btn"
+                                            onClick={() => handleAddRecipeToDay(selectedDay, recipe.recipeId, recipe.name)}
                                         >
-                                            <button
-                                                onClick={() => {
-                                                    handleAddRecipeToDay(selectedDay, recipe.recipeId, recipe.name);
-                                                }}
-                                                style={{
-                                                    width: "100%",
-                                                    textAlign: "left",
-                                                    padding: "var(--space-sm)",
-                                                    backgroundColor: "#f3f4f6",
-                                                    border: "1px solid #d1d5db",
-                                                    borderRadius: "var(--radius-sm)",
-                                                    cursor: "pointer",
-                                                    fontSize: "0.95rem",
-                                                }}
-                                            >
-                                                {recipe.name}
-                                            </button>
-                                        </div>
+                                            {recipe.name}
+                                        </button>
                                     ))
                                 ) : (
                                     <p className="muted">No saved recipes found. Create a recipe first!</p>
                                 )}
                             </div>
-                            <button
-                                onClick={() => setShowAddRecipeModal(false)}
-                                style={{
-                                    width: "100%",
-                                    padding: "var(--space-sm)",
-                                    backgroundColor: "#f3f4f6",
-                                    border: "1px solid #d1d5db",
-                                    borderRadius: "var(--radius-sm)",
-                                    cursor: "pointer",
-                                    fontSize: "0.95rem",
-                                }}
-                            >
-                                Close
+                            <button className="recipe-picker-btn recipe-picker-close" onClick={() => setShowAddRecipeModal(false)}>
+                                Cancel
                             </button>
                         </div>
                     </div>

@@ -13,8 +13,9 @@ CALENDAR PAGE ----------------------
 
 .page-calendar h2 {
 	margin: 0 0 var(--space-sm);
-	font-size: 1.1rem;
+	font-size: 1.15rem;
 	font-weight: 700;
+	color: var(--text);
 }
 
 .page-calendar .calendar-controls {
@@ -27,15 +28,16 @@ CALENDAR PAGE ----------------------
 }
 
 .page-calendar .calendar-controls button {
-	font-size: .7rem;
-	padding: var(--space-sm) var(--space-md);
+	font-size: .78rem;
+	padding: 0.4rem 0.9rem;
 	border: none;
-	border-radius: var(--radius);
+	border-radius: 999px;
 	background: var(--color-secondary);
 	color: #fff;
 	font-weight: 600;
 	cursor: pointer;
 	white-space: nowrap;
+	transition: opacity 150ms ease;
 }
 
 .page-calendar .calendar-controls button:hover {
@@ -63,9 +65,12 @@ CALENDAR PAGE ----------------------
 
 .page-calendar .meal-calendar th {
 	background: var(--color-primary);
-	text-align: left;
-	padding: var(--space-sm);
+	text-align: center;
+	padding: 0.5rem var(--space-sm);
 	font-weight: 700;
+	font-size: 0.85rem;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
 }
 
 .page-calendar .meal-calendar td {
@@ -77,49 +82,72 @@ CALENDAR PAGE ----------------------
 	background: #ffffff;
 	border-radius: var(--radius);
 	padding: var(--space-sm);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+	min-height: 80px;
 }
 
-.page-calendar .meal-cell button {
-	padding: var(--space-xs) var(--space-sm);
+.meal-cell-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+}
+
+.meal-cell-recipe {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 0.85rem;
+	padding: 0.25rem 0.4rem;
+	background: #f0fdf4;
 	border-radius: var(--radius-sm);
+	border: 1px solid #d1fae5;
+}
+
+.meal-cell-remove {
+	background: none;
 	border: none;
+	color: #9ca3af;
+	font-size: 1rem;
 	cursor: pointer;
-	font-weight: 500;
+	padding: 0 0.2rem;
+	line-height: 1;
+}
+
+.meal-cell-remove:hover {
+	color: #ef4444;
+}
+
+.meal-cell-empty {
+	margin: 0;
 	font-size: 0.8rem;
-	transition: all 0.2s ease;
 }
 
-.page-calendar .meal-cell button:hover {
-	transform: translateY(-1px);
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+.meal-cell-add {
+	margin-top: auto;
+	padding: 0.3rem;
+	border-radius: var(--radius-sm);
+	border: 1px dashed #d1d5db;
+	background: transparent;
+	color: var(--muted);
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: all 150ms ease;
 }
 
-.page-calendar .meal-cell > button:not([style*="marginLeft"]) {
-	background: var(--color-secondary);
-	color: white;
-	width: 100%;
-	margin-top: var(--space-xs);
-}
-
-.page-calendar .meal-cell > button:not([style*="marginLeft"]):hover {
+.meal-cell-add:hover {
 	background: var(--color-primary);
-	opacity: 0.95;
-}
-
-.page-calendar .meal-cell button[style*="marginLeft"] {
-	background: #fee2e2;
-	color: #991b1b;
-	border: 1px solid #fca5a5;
-	font-size: 0.7rem;
-	padding: 2px 6px;
-}
-
-.page-calendar .meal-cell button[style*="marginLeft"]:hover {
-	background: #fecaca;
+	border-color: var(--color-primary);
+	color: var(--text);
 }
 
 #shopping-title {
-	margin-top: var(--space-sm);
+	margin-top: var(--space-lg);
 }
 
 .page-calendar .shopping-list {
@@ -302,50 +330,51 @@ CALENDAR PAGE ----------------------
 }
 
 /* Modal Styles */
-.page-calendar div[style*="position: fixed"] {
-	animation: fadeIn 0.2s ease-in-out;
-}
-
-@keyframes fadeIn {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
-.page-calendar div[style*="position: fixed"] > div {
-	animation: slideUp 0.2s ease-out;
-}
-
-@keyframes slideUp {
-	from {
-		transform: translateY(20px);
-		opacity: 0;
-	}
-	to {
-		transform: translateY(0);
-		opacity: 1;
-	}
-}
-
-.page-calendar div[style*="position: fixed"] h3 {
-	color: var(--text);
-	font-size: 1.1rem;
+.overlay-title {
+	margin: 0 0 var(--space-md);
+	font-size: 1.05rem;
 	font-weight: 700;
+	color: var(--text);
+}
+
+.text-capitalize {
+	text-transform: capitalize;
+}
+
+.recipe-picker-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
 	margin-bottom: var(--space-md);
 }
 
-.page-calendar div[style*="position: fixed"] button {
-	transition: all 0.2s ease;
-	font-size: 0.95rem;
+.recipe-picker-btn {
+	width: 100%;
+	text-align: left;
+	padding: var(--space-sm) var(--space-md);
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	border-radius: var(--radius);
+	cursor: pointer;
+	font-size: 0.92rem;
 	font-weight: 500;
+	transition: all 150ms ease;
 }
 
-.page-calendar div[style*="position: fixed"] button:hover {
-	transform: translateY(-1px);
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+.recipe-picker-btn:hover {
+	background: var(--color-primary);
+	border-color: var(--color-primary);
+}
+
+.recipe-picker-close {
+	text-align: center;
+	color: var(--muted);
+	border-style: dashed;
+}
+
+.recipe-picker-close:hover {
+	background: #f3f4f6;
+	border-color: #d1d5db;
 }
 
 .page-calendar div[style*="position: fixed"] button:active {
