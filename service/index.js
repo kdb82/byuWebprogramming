@@ -243,17 +243,60 @@ async function emitIfEnabled(userId, event, payload) {
 	}
 
 	const notifier = app.locals.notifyUser;
+	let delivered = false;
 	if (typeof notifier === "function") {
-		await notifier(userId, { event, payload });
-		return true;
+		delivered = await notifier(userId, { event, payload });
 	}
 
-	return false;
+	// If not delivered (user offline), persist so they see it on next login
+	if (!delivered) {
+		try {
+			const db = await getDb();
+			await db.collection("pending_notifications").insertOne({
+				userId,
+				event,
+				payload,
+				createdAt: new Date().toISOString(),
+			});
+		} catch (err) {
+			console.error("Failed to persist notification:", err);
+		}
+	}
+
+	return delivered;
 }
 
 app.get("/api/user/settings", requireAuth, async (req, res) => {
 	const settings = await getOrCreateUserSettings(req.user.id);
 	res.send(settings);
+});
+
+// --- Pending notifications ---
+app.get("/api/notifications", requireAuth, async (req, res) => {
+	const db = await getDb();
+	const pending = await db.collection("pending_notifications")
+		.find({ userId: req.user.id })
+		.sort({ createdAt: 1 })
+		.toArray();
+
+	// Delete all fetched notifications immediately so they only load once
+	if (pending.length > 0) {
+		const ids = pending.map((n) => n._id);
+		await db.collection("pending_notifications").deleteMany({ _id: { $in: ids } });
+	}
+
+	res.send(pending.map((n) => ({ event: n.event, payload: n.payload })));
+});
+
+app.delete("/api/notifications/:recipeId", requireAuth, async (req, res) => {
+	const { recipeId } = req.params;
+	const db = await getDb();
+	await db.collection("pending_notifications").deleteMany({
+		userId: req.user.id,
+		event: "recipe.comment_added",
+		"payload.recipeId": recipeId,
+	});
+	res.send({ ok: true });
 });
 
 app.put("/api/user/settings", requireAuth, async (req, res) => {

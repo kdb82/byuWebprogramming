@@ -65,7 +65,59 @@ export const AuthProvider = ({ children }) => {
             }
         };
 
+        const loadPendingNotifications = async () => {
+            try {
+                const pending = await apiRequest("/api/notifications", { method: "GET" });
+                if (!Array.isArray(pending) || pending.length === 0) return;
+
+                let rCount = 0;
+                let fCount = 0;
+                const rCounts = {};
+                const fCounts = {};
+
+                for (const n of pending) {
+                    if (n.event === "recipe.comment_added") {
+                        const rid = n.payload?.recipeId;
+                        const isOwner = n.payload?.recipeOwnerId === currentUser.id;
+                        if (isOwner) {
+                            rCount++;
+                            if (rid) rCounts[rid] = (rCounts[rid] || 0) + 1;
+                        } else {
+                            fCount++;
+                            if (rid) fCounts[rid] = (fCounts[rid] || 0) + 1;
+                        }
+                    } else if (n.event === "recipe.shared" || n.event === "friend.requested") {
+                        fCount++;
+                    }
+                }
+
+                if (rCount > 0) setRecipesUnreadCount((prev) => prev + rCount);
+                if (fCount > 0) setFriendsUnreadCount((prev) => prev + fCount);
+                if (Object.keys(rCounts).length > 0) {
+                    setCommentedRecipeCounts((prev) => {
+                        const next = { ...prev };
+                        for (const [rid, c] of Object.entries(rCounts)) {
+                            next[rid] = (next[rid] || 0) + c;
+                        }
+                        return next;
+                    });
+                }
+                if (Object.keys(fCounts).length > 0) {
+                    setFriendCommentedCounts((prev) => {
+                        const next = { ...prev };
+                        for (const [rid, c] of Object.entries(fCounts)) {
+                            next[rid] = (next[rid] || 0) + c;
+                        }
+                        return next;
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to load pending notifications:", error);
+            }
+        };
+
         loadNotificationSetting();
+        loadPendingNotifications();
     }, [authReady, currentUser]);
 
     useEffect(() => {
@@ -200,6 +252,7 @@ export const AuthProvider = ({ children }) => {
             delete next[recipeId];
             return next;
         });
+        apiRequest(`/api/notifications/${encodeURIComponent(recipeId)}`, { method: "DELETE" }).catch(() => {});
     }, []);
 
     const clearFriendCommentedRecipeId = useCallback((recipeId) => {
@@ -212,6 +265,7 @@ export const AuthProvider = ({ children }) => {
             delete next[recipeId];
             return next;
         });
+        apiRequest(`/api/notifications/${encodeURIComponent(recipeId)}`, { method: "DELETE" }).catch(() => {});
     }, []);
 
     const dismissNotification = useCallback((id) => {
