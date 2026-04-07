@@ -27,7 +27,7 @@ export function Recipes() {
     const [selectedRecipeForSharing, setSelectedRecipeForSharing] = useState(null);
     const [isSavingShareSelection, setIsSavingShareSelection] = useState(false);
     const [commentOpenRecipeId, setCommentOpenRecipeId] = useState(null);
-    const { authReady, isAuthenticated, commentedRecipeCounts, clearRecipesUnreadCount, clearCommentedRecipeId } = useAuth();
+    const { authReady, isAuthenticated, commentedRecipeCounts, clearCommentedRecipeId } = useAuth();
     const {
         shoppingListMessage,
         setShoppingListMessage,
@@ -70,11 +70,6 @@ export function Recipes() {
 
         loadPantry();
     }, [authReady, isAuthenticated]);
-
-    useEffect(() => {
-        if (!authReady || !isAuthenticated) return;
-        clearRecipesUnreadCount();
-    }, [authReady, isAuthenticated, clearRecipesUnreadCount]);
 
     useEffect(() => {
         if (!authReady || !isAuthenticated) {
