@@ -421,7 +421,7 @@ export function Recipes() {
     };
 
     return (
-        <div className="page-recipes">\n            <main id="main-content">
+        <div className="page-recipes">       <main id="main-content">
                 <div className="container">
                     <h2>Recipes</h2>
 
