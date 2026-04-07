@@ -2,7 +2,8 @@
 .vscode/
 .DS_Store
 node_modules/
-notes/openrouterai.md
+notes/*
+!notes/notes.md
 .env
 .env.local
 .env.*.local
