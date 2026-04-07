@@ -141,13 +141,52 @@
 	background: var(--surface);
 	border: 1px solid #e5e7eb;
 	padding: var(--space-md);
-	border-radius: var(--radius);
+	border-radius: var(--radius) var(--radius) 0 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-sm);
 	height: 100%;
 	max-height: 60vh;
 	overflow: hidden;
+}
+
+.page-recipes .recipe-card-wrapper {
+	display: flex;
+	flex-direction: column;
+}
+
+.page-recipes .recipe-card-actions {
+	display: flex;
+	border: 1px solid #e5e7eb;
+	border-top: none;
+	border-radius: 0 0 var(--radius) var(--radius);
+	overflow: hidden;
+	background: var(--surface);
+}
+
+.page-recipes .btn-card-action {
+	flex: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	padding: 0.5rem 0.25rem;
+	border: none;
+	background: transparent;
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: var(--muted);
+	cursor: pointer;
+	transition: background 150ms ease, color 150ms ease;
+}
+
+.page-recipes .btn-card-action:not(:last-child) {
+	border-right: 1px solid #e5e7eb;
+}
+
+.page-recipes .btn-card-action:hover {
+	background: var(--color-primary);
+	color: var(--text);
 }
 
 .page-recipes .recipe-card h4 {
@@ -326,34 +365,7 @@
 	}
 }
 
-/* Notification Feed */
-.page-recipes .notification-feed {
-	list-style: none;
-	margin: var(--space-md) 0;
-	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-sm);
-	max-height: 300px;
-	overflow-y: auto;
-	border: 1px solid #e5e7eb;
-	border-radius: var(--radius);
-	background: #f9fafb;
-}
-
-.page-recipes .notification-feed li {
-	padding: var(--space-sm) var(--space-md);
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: var(--space-md);
-	border-bottom: 1px solid #e5e7eb;
-	animation: slideIn 0.3s ease-out;
-}
-
-.page-recipes .notification-feed li:last-child {
-	border-bottom: none;
-}
+/* Notification Feed removed — now using NotificationBanner */
 
 @keyframes slideIn {
 	from {
@@ -364,19 +376,6 @@
 		opacity: 1;
 		transform: translateY(0);
 	}
-}
-
-.page-recipes .notification-message {
-	flex: 1;
-	font-weight: 500;
-	color: var(--text);
-	font-size: 0.95rem;
-}
-
-.page-recipes .notification-time {
-	color: var(--muted);
-	font-size: 0.85rem;
-	white-space: nowrap;
 }
 
 .page-recipes .feedback-message {
@@ -419,57 +418,175 @@
 	border-color: var(--color-secondary);
 }
 
-.page-recipes .comment-list {
-	list-style: none;
-	padding-left: 0;
+/* Old comment styles removed — now in CommentPanel.css */
+
+/* ---- Friend Search Bar ---- */
+.friend-search-form {
+	max-width: 100%;
+	background: none;
+	border: none;
+	padding: 0;
+	margin-bottom: var(--space-md);
+}
+
+.friend-search-bar {
+	display: flex;
+	align-items: center;
+	background: var(--surface);
+	border: 1px solid #d1d5db;
+	border-radius: 999px;
+	padding: 0.35rem 0.5rem 0.35rem 0.85rem;
+	gap: var(--space-sm);
+	max-width: 400px;
+}
+
+.friend-search-icon {
+	color: var(--muted);
+	font-size: 0.95rem;
+}
+
+.friend-search-input {
+	flex: 1;
+	border: none;
+	outline: none;
+	background: none;
+	font-size: 0.9rem;
+	padding: 0.25rem 0;
+	min-width: 0;
+}
+
+.friend-search-input:focus {
+	outline: none;
+}
+
+.friend-search-submit {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	border: none;
+	border-radius: 50%;
+	background: var(--color-secondary);
+	color: #fff;
+	cursor: pointer;
+	font-size: 0.9rem;
+	flex-shrink: 0;
+}
+
+.friend-search-submit:hover {
+	opacity: 0.85;
+}
+
+/* ---- Pending Requests ---- */
+.pending-requests-section {
+	background: var(--surface);
+	border: 1px solid #e5e7eb;
+	border-radius: var(--radius);
+	padding: var(--space-md);
+	margin-bottom: var(--space-md);
+}
+
+.pending-requests-section h3 {
 	margin: 0 0 var(--space-sm);
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.pending-requests-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-sm);
 }
 
-.page-recipes .comment-item {
-	border: 1px solid #e5e7eb;
-	border-radius: var(--radius-sm);
-	padding: var(--space-sm);
-	background: #f9fafb;
-}
-
-.page-recipes .comment-meta {
+.pending-request-item {
 	display: flex;
-	justify-content: space-between;
 	align-items: center;
-	gap: var(--space-sm);
-	font-size: 0.85rem;
-	color: var(--muted);
-	margin-bottom: 0.25rem;
+	justify-content: space-between;
+	padding: var(--space-sm) var(--space-md);
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	border-radius: var(--radius);
 }
 
-.page-recipes .comment-item p {
-	margin: 0 0 0.35rem;
-}
-
-.page-recipes .comment-reply-btn {
-	border: none;
-	background: transparent;
-	color: var(--color-secondary);
+.pending-request-username {
 	font-weight: 600;
-	padding: 0;
+}
+
+.pending-request-actions {
+	display: flex;
+	gap: var(--space-sm);
+}
+
+.btn-accept {
+	padding: 0.3rem 0.75rem;
+	border: none;
+	border-radius: var(--radius);
+	background: var(--color-primary);
+	color: var(--text);
+	font-weight: 600;
+	font-size: 0.85rem;
 	cursor: pointer;
 }
 
-.page-recipes .comment-compose {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-sm);
-	margin-top: var(--space-sm);
+.btn-accept:hover {
+	opacity: 0.85;
 }
 
-.page-recipes .comment-compose textarea {
-	width: 100%;
-	min-height: 90px;
-	border: 1px solid #d1d5db;
-	border-radius: var(--radius-sm);
-	padding: var(--space-sm);
-	resize: vertical;
+.btn-reject {
+	padding: 0.3rem 0.75rem;
+	border: 1px solid #c94259;
+	border-radius: var(--radius);
+	background: transparent;
+	color: #c94259;
+	font-weight: 600;
+	font-size: 0.85rem;
+	cursor: pointer;
+}
+
+.btn-reject:hover {
+	background: #fee2e2;
+}
+
+/* ---- Friends Accordion ---- */
+.friends-accordion {
+	margin-top: var(--space-md);
+}
+
+.friends-accordion .accordion-item {
+	border: 1px solid #e5e7eb;
+	border-radius: var(--radius) !important;
+	margin-bottom: var(--space-sm);
+	overflow: hidden;
+}
+
+.friends-accordion .accordion-button {
+	font-weight: 600;
+	font-size: 0.95rem;
+	background: var(--surface);
+	color: var(--text);
+	box-shadow: none;
+	padding: 0.75rem var(--space-md);
+}
+
+.friends-accordion .accordion-button:not(.collapsed) {
+	background: var(--color-primary);
+	color: var(--text);
+}
+
+.friends-accordion .accordion-button:focus {
+	box-shadow: 0 0 0 2px var(--color-secondary);
+}
+
+.friends-accordion .accordion-body {
+	padding: var(--space-md);
+}
+
+.friend-accordion-name {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
 }
