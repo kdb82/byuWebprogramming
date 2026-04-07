@@ -11,7 +11,7 @@ const SITE_NAME = 'PantryPal';
 const SITE_URL = 'https://startup.pantrypal.click';
 const MAX_TOOL_ROUNDS = 6;
 const DEFAULT_PRIMARY_MODEL = 'google/gemini-2.5-flash-lite';
-const DEFAULT_FALLBACK_MODELS = ['openrouter/auto', 'openai/gpt-5-nano'];
+const DEFAULT_FALLBACK_MODELS = ['google/gemini-2.5-flash', 'openai/gpt-5-nano'];
 
 function buildApiTools(tools) {
   return tools

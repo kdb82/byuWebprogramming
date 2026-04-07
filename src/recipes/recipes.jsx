@@ -27,7 +27,7 @@ export function Recipes() {
     const [selectedRecipeForSharing, setSelectedRecipeForSharing] = useState(null);
     const [isSavingShareSelection, setIsSavingShareSelection] = useState(false);
     const [commentOpenRecipeId, setCommentOpenRecipeId] = useState(null);
-    const { authReady, isAuthenticated } = useAuth();
+    const { authReady, isAuthenticated, commentedRecipeIds, clearRecipesUnreadCount, clearCommentedRecipeId } = useAuth();
     const {
         shoppingListMessage,
         setShoppingListMessage,
@@ -70,6 +70,11 @@ export function Recipes() {
 
         loadPantry();
     }, [authReady, isAuthenticated]);
+
+    useEffect(() => {
+        if (!authReady || !isAuthenticated) return;
+        clearRecipesUnreadCount();
+    }, [authReady, isAuthenticated, clearRecipesUnreadCount]);
 
     useEffect(() => {
         if (!authReady || !isAuthenticated) {
@@ -164,6 +169,11 @@ export function Recipes() {
                                             data-bs-target={`#recipeModal-${recipe.recipeId}`}
                                         >
                                             <article className="recipe-card">
+                                                {commentedRecipeIds.includes(recipe.recipeId) && (
+                                                    <span className="recipe-comment-badge">
+                                                        <i className="bi bi-chat-dots-fill"></i> New Comment
+                                                    </span>
+                                                )}
                                                 <h4>{recipe.name}</h4>
                                                 <p className="recipe-meta">Shared with {(recipe.sharedWith || []).length} friend(s)</p>
                                                 <p className="recipe-description">
@@ -180,7 +190,10 @@ export function Recipes() {
                                             <button
                                                 type="button"
                                                 className="btn-card-action"
-                                                onClick={() => setCommentOpenRecipeId(recipe.recipeId)}
+                                                onClick={() => {
+                                                    clearCommentedRecipeId(recipe.recipeId);
+                                                    setCommentOpenRecipeId(recipe.recipeId);
+                                                }}
                                             >
                                                 <i className="bi bi-chat-dots"></i> Comments
                                             </button>

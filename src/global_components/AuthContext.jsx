@@ -18,6 +18,8 @@ export const AuthProvider = ({ children }) => {
         friendRequests: true,
     });
     const [friendsUnreadCount, setFriendsUnreadCount] = useState(0);
+    const [recipesUnreadCount, setRecipesUnreadCount] = useState(0);
+    const [commentedRecipeIds, setCommentedRecipeIds] = useState([]);
     const [bannerNotifications, setBannerNotifications] = useState([]);
     const bannerTimers = useRef(new Map());
 
@@ -89,7 +91,16 @@ export const AuthProvider = ({ children }) => {
                 );
 
                 if (canCountEvent) {
-                    setFriendsUnreadCount((prev) => prev + 1);
+                    if (parsed.event === "recipe.comment_added") {
+                        setRecipesUnreadCount((prev) => prev + 1);
+                        if (parsed.payload?.recipeId) {
+                            setCommentedRecipeIds((prev) =>
+                                prev.includes(parsed.payload.recipeId) ? prev : [...prev, parsed.payload.recipeId]
+                            );
+                        }
+                    } else {
+                        setFriendsUnreadCount((prev) => prev + 1);
+                    }
 
                     const messageMap = {
                         "recipe.comment_added": "New comment on a shared recipe",
@@ -123,6 +134,8 @@ export const AuthProvider = ({ children }) => {
         });
         setCurrentUser(user);
         setFriendsUnreadCount(0);
+        setRecipesUnreadCount(0);
+        setCommentedRecipeIds([]);
         console.log("User registered successfully");
         return true;
     };
@@ -134,6 +147,8 @@ export const AuthProvider = ({ children }) => {
         });
         setCurrentUser(user);
         setFriendsUnreadCount(0);
+        setRecipesUnreadCount(0);
+        setCommentedRecipeIds([]);
         console.log("User logged in successfully");
         return true;
     };
@@ -144,6 +159,8 @@ export const AuthProvider = ({ children }) => {
         } finally {
             setCurrentUser(null);
             setFriendsUnreadCount(0);
+            setRecipesUnreadCount(0);
+            setCommentedRecipeIds([]);
             setNotificationsEnabled(true);
             setNotificationPreferences({ recipeShared: true, commentAdded: true, friendRequests: true });
             console.log("User logged out successfully");
@@ -153,6 +170,15 @@ export const AuthProvider = ({ children }) => {
     const clearFriendsUnreadCount = () => {
         setFriendsUnreadCount(0);
     };
+
+    const clearRecipesUnreadCount = () => {
+        setRecipesUnreadCount(0);
+        setCommentedRecipeIds([]);
+    };
+
+    const clearCommentedRecipeId = useCallback((recipeId) => {
+        setCommentedRecipeIds((prev) => prev.filter((id) => id !== recipeId));
+    }, []);
 
     const dismissNotification = useCallback((id) => {
         setBannerNotifications((prev) => prev.filter((n) => n.id !== id));
@@ -174,6 +200,10 @@ export const AuthProvider = ({ children }) => {
         setNotificationPreferences,
         friendsUnreadCount,
         clearFriendsUnreadCount,
+        recipesUnreadCount,
+        clearRecipesUnreadCount,
+        commentedRecipeIds,
+        clearCommentedRecipeId,
         bannerNotifications,
         dismissNotification,
         isAuthenticated: currentUser !== null,

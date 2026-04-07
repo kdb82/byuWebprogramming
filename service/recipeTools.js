@@ -11,7 +11,7 @@ const DEFAULT_CATEGORIES = [
   "other",
 ];
 const PRIMARY_RECIPE_MODEL = "google/gemini-2.5-flash-lite";
-const RECIPE_FALLBACK_MODELS = ["openrouter/auto", "openai/gpt-5-nano"];
+const RECIPE_FALLBACK_MODELS = ["google/gemini-2.5-flash", "openai/gpt-5-nano"];
 const lastSearchResults = new Map();
 const MAX_SEARCH_CACHE = 25;
 

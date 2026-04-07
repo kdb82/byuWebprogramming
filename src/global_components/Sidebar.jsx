@@ -5,7 +5,7 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 import "./Sidebar.css";
 
 export function Sidebar() {
-    const { currentUser, logout, isAuthenticated, friendsUnreadCount } = useAuth();
+    const { currentUser, logout, isAuthenticated, friendsUnreadCount, recipesUnreadCount } = useAuth();
     const navigate = useNavigate();
     const [profileOpen, setProfileOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -28,7 +28,7 @@ export function Sidebar() {
 
     const navItems = [
         { to: "/pantry", icon: "bi-house-door-fill", label: "Home" },
-        { to: "/recipes", icon: "bi-journal-richtext", label: "Recipes", end: true },
+        { to: "/recipes", icon: "bi-journal-richtext", label: "Recipes", end: true, badge: recipesUnreadCount > 0 ? recipesUnreadCount : null },
         {
             to: "/recipes/friends",
             icon: "bi-people-fill",
