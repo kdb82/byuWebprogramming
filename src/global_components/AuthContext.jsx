@@ -70,11 +70,17 @@ export const AuthProvider = ({ children }) => {
             return;
         }
 
-        const eventSource = new EventSource("/api/events");
-        eventSource.onmessage = (event) => {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${protocol}//${window.location.host}/ws`;
+        const ws = new WebSocket(wsUrl);
+
+        ws.onmessage = (event) => {
             try {
                 const parsed = JSON.parse(event.data || "{}");
                 if (!parsed?.event) return;
+
+                // Skip the initial connection acknowledgement
+                if (parsed.event === "connected" || parsed.event === "echo") return;
 
                 const canCountEvent = (
                     (parsed.event === "recipe.comment_added" && notificationPreferences.commentAdded !== false)
@@ -101,12 +107,12 @@ export const AuthProvider = ({ children }) => {
                     bannerTimers.current.set(id, timer);
                 }
             } catch {
-                // Ignore malformed SSE payloads
+                // Ignore malformed WebSocket payloads
             }
         };
 
         return () => {
-            eventSource.close();
+            ws.close();
         };
     }, [authReady, currentUser, notificationsEnabled, notificationPreferences]);
 
