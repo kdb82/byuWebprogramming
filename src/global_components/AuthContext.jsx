@@ -1,5 +1,5 @@
 import React from "react";
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { apiRequest } from "../apiRequest";
 
 const AuthContext = createContext();
@@ -18,6 +18,8 @@ export const AuthProvider = ({ children }) => {
         friendRequests: true,
     });
     const [friendsUnreadCount, setFriendsUnreadCount] = useState(0);
+    const [bannerNotifications, setBannerNotifications] = useState([]);
+    const bannerTimers = useRef(new Map());
 
     useEffect(() => {
         const loadCurrentUser = async () => {
@@ -82,6 +84,21 @@ export const AuthProvider = ({ children }) => {
 
                 if (canCountEvent) {
                     setFriendsUnreadCount((prev) => prev + 1);
+
+                    const messageMap = {
+                        "recipe.comment_added": "New comment on a shared recipe",
+                        "recipe.shared": "A friend shared a recipe with you",
+                        "friend.requested": "New friend request received",
+                    };
+                    const id = `${parsed.event}-${Date.now()}-${Math.random()}`;
+                    const banner = { id, message: messageMap[parsed.event] || parsed.event, type: parsed.event };
+                    setBannerNotifications((prev) => [...prev, banner]);
+
+                    const timer = setTimeout(() => {
+                        setBannerNotifications((prev) => prev.filter((n) => n.id !== id));
+                        bannerTimers.current.delete(id);
+                    }, 3500);
+                    bannerTimers.current.set(id, timer);
                 }
             } catch {
                 // Ignore malformed SSE payloads
@@ -131,6 +148,15 @@ export const AuthProvider = ({ children }) => {
         setFriendsUnreadCount(0);
     };
 
+    const dismissNotification = useCallback((id) => {
+        setBannerNotifications((prev) => prev.filter((n) => n.id !== id));
+        const timer = bannerTimers.current.get(id);
+        if (timer) {
+            clearTimeout(timer);
+            bannerTimers.current.delete(id);
+        }
+    }, []);
+
     const value = {
         currentUser,
         register,
@@ -142,6 +168,8 @@ export const AuthProvider = ({ children }) => {
         setNotificationPreferences,
         friendsUnreadCount,
         clearFriendsUnreadCount,
+        bannerNotifications,
+        dismissNotification,
         isAuthenticated: currentUser !== null,
         authReady
     };

@@ -30,7 +30,7 @@ export function Login() {
 		<main id="main" className="app-main">
 			<div className="container">
 				<img
-					src="/pantrypal_logo.png"
+					src="/pantrypal_logo.svg"
 					alt="PantryPal Logo"
 					className="logo"
 				/>
